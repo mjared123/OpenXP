@@ -38,6 +38,8 @@ OpenXP/                     the 2.0 addon, exactly what goes in AddOns/OpenXP
     Perf.lua, Slash.lua     /oxp perf timing; /oxp and /openxp commands
     SavedData.lua           OpenXPDB (account) and OpenXPCharDB (character)
     Player.lua, Fonts.lua   faction, race, class, level; the font setting
+    API.lua                 OpenXP.API, the read-only step and arrow hold a
+                            companion addon (Shortest Path Forever) uses
   Engine/                   guide logic, no UI
     Filters.lua             "only" filters ("Human Paladin/Dwarf Paladin")
     QuestState.lua          quest log, objectives, turned-in quests
@@ -75,7 +77,7 @@ docs/
 Rules for the new code:
 
 - Every file starts with `local _, OXP = ...`; no globals except the saved
-  variables and named frames.
+  variables, named frames and the `OpenXP.API` table a companion addon reads.
 - Modules talk through `OXP.<Module>` functions and messages, never by
   reaching into each other's locals.
 - `Core/` and `Engine/` never touch frames or textures; the UI only reads the
