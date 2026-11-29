@@ -27,6 +27,11 @@ local view = OXP.ArrowView.New(f)
 Arrow.view = view
 Arrow.ApplySizes = function() view.key = nil; view:Restyle() end
 
+-- A companion addon (Core/API.lua) may draw its own arrow while it plans the
+-- guide's step; this keeps ours down until it gives it back, whatever the
+-- settings or a later guide message ask Refresh to show.
+Arrow.held = false
+
 f:SetScript("OnDragStart", function(self)
     if OXP.settings.lockFrames then return end
     self:StartMoving()
@@ -132,10 +137,19 @@ function Arrow.Distance(yards)
     return ("%d yd"):format(yards)
 end
 
+--- Keep the arrow down while a companion addon draws one (Core/API.lua).
+function Arrow.SetHeld(held)
+    held = held == true
+    if Arrow.held == held then return end
+    Arrow.held = held
+    Arrow.Refresh()
+end
+
 function Arrow.Refresh()
     local s = OXP.settings
     -- hiding the guide card (minimap button, /oxp card) hides the arrow too
-    local show = (s.arrowShown and s.cardShown ~= false and OXP.Engine.GetGuide() ~= nil) or OXP.PathHints.go ~= nil
+    local show = not Arrow.held
+        and ((s.arrowShown and s.cardShown ~= false and OXP.Engine.GetGuide() ~= nil) or OXP.PathHints.go ~= nil)
     if show then
         f:Show()
         Arrow.Draw()
