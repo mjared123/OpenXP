@@ -63,6 +63,7 @@ local ACCOUNT_DEFAULTS = {
         travel = true,             -- plan trips to other zones
         -- automation (hold Shift to pause it)
         autoAccept = true,         -- accept the quests the guide picks up
+        autoAcceptWaitForSpoken = false,
         autoTurnIn = true,         -- turn in the guide's quests once complete
         autoTurnInAny = true,      -- and any other completed quest in your log
         autoReward = true,         -- take the reward when there is no real choice

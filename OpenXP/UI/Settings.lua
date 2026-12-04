@@ -291,6 +291,8 @@ local PAGES = {
     { key = "auto", title = L("Automation"), sub = L("Things done for you (hold Shift to pause)"), build = function(p)
         Heading(p, L("Quests"))
         Toggle(p, "autoAccept", L("Accept the guide's quests"), L("Only quests the loaded guide picks up."))
+        Toggle(p, "autoAcceptWaitForSpoken", L("Give Spoken time to read quest offers"),
+            L("When auto-accept is on, waits one frame so the Spoken addon can capture the quest offer and queue its narration."))
         Toggle(p, "autoTurnIn", L("Turn in the guide's quests"), L("Only quests the loaded guide turns in, once they're complete."))
         Toggle(p, "autoTurnInAny", L("Turn in any completed quest"), L("Also quests the guide doesn't turn in, and ones you took yourself."))
         Heading(p, L("Rewards and talking"))
