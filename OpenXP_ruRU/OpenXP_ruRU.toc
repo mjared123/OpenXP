@@ -2,7 +2,7 @@
 ## Title: OpenXP - Russian
 ## Notes: Russian for OpenXP: the game's names, guide texts and menus. Loaded only when OpenXP's language is Русский.
 ## Author: OpenXP contributors
-## Version: 2.0.13
+## Version: 2.0.14
 ## LoadOnDemand: 1
 ## X-License: GPL-3.0 (see LICENSE-DATA.txt for the names)
 

@@ -2,7 +2,7 @@
 ## Title: OpenXP - Portuguese (Brazil)
 ## Notes: Portuguese (Brazil) for OpenXP: the game's names, guide texts and menus. Loaded only when OpenXP's language is Português (Brasil).
 ## Author: OpenXP contributors
-## Version: 2.0.13
+## Version: 2.0.14
 ## LoadOnDemand: 1
 ## X-License: GPL-3.0 (see LICENSE-DATA.txt for the names)
 

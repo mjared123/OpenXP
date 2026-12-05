@@ -12,6 +12,12 @@ local BLUE = "|cFF5AB8FF"
 -- Newest first.
 Welcome.CHANGELOG = {
     {
+        version = "2.0.14", date = "2026-12",
+        changes = {
+            "Druids starting outside their home zone (a Tauren in Durotar or Tirisfal, a Night Elf in Elwynn or Dun Morogh): the Bear Form steps now only show your own race's quests. Tauren and Night Elves no longer get the Skyborne skyboat to Zephras Isle, and Skyborne no longer get the Moonglade steps they can't take.",
+        },
+    },
+    {
         version = "2.0.13", date = "2026-12",
         changes = {
             "Skyborne: dungeon guides (Scarlet Monastery and others) no longer show every step as done, because your race is now read correctly.",
