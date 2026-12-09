@@ -744,8 +744,8 @@ end
 
 OXP.Listen("TAXI_STARTED", function(_, dest) Engine.TakeOff(dest) end)
 
-OXP.Listen("TRAINED", function()
-    markShown("train", function() return true end)
+OXP.Listen("TRAINED", function(_, profession)
+    markShown("train", function(g) return not (profession and g.class) end)
     refreshSoon()
 end)
 

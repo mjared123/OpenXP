@@ -19,6 +19,8 @@ Welcome.CHANGELOG = {
             "Kharanos: Distracting Jarven is passed once Bitter Rivals is turned in (someone else may have distracted him for you).",
             "Warlocks, Orb of Orahil: taking one acolyte's quest passes the other's, and Knowledge of the Orb of Orahil counts from either Stormwind or Ironforge.",
             "Stranglethorn: Partial Mystical Notes, a drop from the Skullsplitter Mystics, is picked up if it drops and handed in at Booty Bay.",
+            "Gnome mages in Dun Morogh: a stop at the Kharanos mage trainer at level 8 for Polymorph and at 10 for Frost Nova.",
+            "Winterspring: Sister Pamela's quest from Everlook is optional, since it needs level 55 on Forever.",
         },
     },
     {

@@ -255,11 +255,19 @@ Goals.Define("reach", {
 
 -- Training at your class trainer: done once you open a trainer's window at
 -- your current level (while the step is shown, or before it at this level).
+-- level = n: skipped below level n (a spell that opens at n, e.g. a mage's
+-- Polymorph at 8). class = true: only a class trainer's window counts, not a
+-- profession trainer's (for a line in a step that also visits one).
 Goals.Define("train", {
     fields = {},
     state = function(g, marks)
-        local at = OXP.char and OXP.char.trainedAt
-        return done(marks[g] or (at ~= nil and at >= (OXP.Player.level or 1)))
+        local lvl = OXP.Player.level or 1
+        if g.level and lvl < g.level then return "skip" end
+        local at
+        if OXP.char then
+            if g.class then at = OXP.char.classTrainedAt else at = OXP.char.trainedAt end
+        end
+        return done(marks[g] or (at ~= nil and at >= lvl))
     end,
 })
 
@@ -472,6 +480,10 @@ Goals.Define("mob", { fields = { "name" } })
 Goals.Define("item", { fields = { "item" } }) -- an item to use or keep (shown with its name)
 
 OXP.On("TRAINER_SHOW", function()
-    if OXP.char then OXP.char.trainedAt = OXP.Player.level or 1 end
-    OXP.Send("TRAINED")
+    local profession = IsTradeskillTrainer and IsTradeskillTrainer() and true or false
+    if OXP.char then
+        OXP.char.trainedAt = OXP.Player.level or 1
+        if not profession then OXP.char.classTrainedAt = OXP.char.trainedAt end
+    end
+    OXP.Send("TRAINED", profession)
 end)

@@ -118,4 +118,54 @@ do
     t.eq(#game.errors, 0, "no Lua errors: " .. table.concat(game.errors, " | "))
 end
 
+print("-- #205: Gnome mages train Polymorph at 8 and Frost Nova at 10 in Kharanos")
+do
+    local function trainLine(OXP, lvl)
+        for p, st in ipairs(OXP.Engine.GetSteps()) do
+            for _, x in ipairs(st.goals) do
+                if x[1] == "train" and x.class and x.level == lvl then return p, x end
+            end
+        end
+    end
+    local game, OXP = newGame({ faction = "Alliance", race = "Gnome", class = "MAGE", level = 7 })
+    load(OXP, "1-14 Dun Morogh", "Gnome")
+    local p8, g8 = trainLine(OXP, 8)
+    local p10, g10 = trainLine(OXP, 10)
+    t.ok(p8 and p10 and p10 > p8, "a mage train line at 8 and a later one at 10")
+    t.eq(OXP.Engine.GoalState(p8, g8), "skip", "below 8: nothing to train yet")
+    game.player.level = 8
+    game:Fire("PLAYER_LEVEL_UP", 8)
+    t.eq(OXP.Engine.GoalState(p8, g8), "todo", "at 8: go train")
+    _G.IsTradeskillTrainer = function() return true end
+    game:Fire("TRAINER_SHOW")
+    t.eq(OXP.Engine.GoalState(p8, g8), "todo", "the cooking trainer next door doesn't count")
+    _G.IsTradeskillTrainer = function() return false end
+    game:Fire("TRAINER_SHOW")
+    t.eq(OXP.Engine.GoalState(p8, g8), "done", "the mage trainer does")
+    _G.IsTradeskillTrainer = nil
+    local _, w = newGame({ faction = "Alliance", race = "Gnome", class = "WARRIOR", level = 8 })
+    load(w, "1-14 Dun Morogh", "Gnome")
+    t.ok(not trainLine(w, 8), "warriors don't get the mage line")
+    t.eq(#game.errors, 0, "no Lua errors: " .. table.concat(game.errors, " | "))
+end
+
+print("-- #206: Sister Pamela's quest is optional (level 55 on Forever)")
+do
+    local game, OXP = newGame({ faction = "Alliance", race = "Human", class = "WARRIOR", level = 53 })
+    local n = 0
+    for _, g in ipairs(OXP.Registry.All()) do
+        OXP.Engine.Load(g.key)
+        for _, st in ipairs(OXP.Engine.GetSteps()) do
+            for _, x in ipairs(st.goals) do
+                if x.quest == 5601 and (x[1] == "accept" or x[1] == "turnin") then
+                    n = n + 1
+                    t.ok(x.optional, g.name .. ": 5601 " .. x[1] .. " optional")
+                end
+            end
+        end
+    end
+    t.ok(n >= 2, "found Sister Pamela's lines")
+    t.eq(#game.errors, 0, "no Lua errors: " .. table.concat(game.errors, " | "))
+end
+
 return t.fails
