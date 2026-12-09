@@ -146,15 +146,20 @@ local function notForYou(goal, other)
     return DB and DB.ForYou and not DB.ForYou(goal.quest) or false
 end
 
-local function buildSteps(guide)
+local function buildSteps(guide, save)
     local steps = {}
+    local passedLines = save and save.passedLines or {}
     local other = Registry.OtherStart and Registry.OtherStart(guide)
     local dungeon = guide.group == "OpenXP Dungeons"
     other = other or dungeon
     for index, data in ipairs(guide.steps) do
         if Filters.Matches(data.only) then
-            local goals = {}
-            for _, goal in ipairs(data) do
+            local goals, passed = {}, nil
+            for n, goal in ipairs(data) do
+                if passedLines[index .. ":" .. n] then
+                    passed = passed or {}
+                    passed[goal] = true
+                end
                 if Filters.Matches(goal.only) and not notForYou(goal, other) then
                     -- a dungeon guide picks up quests whose earlier parts it
                     -- doesn't send you to: only once you've done those
@@ -173,7 +178,7 @@ local function buildSteps(guide)
                 along = data.along and true or nil,
                 untilIndex = data["until"],
                 when = data.when,
-                marks = {},                    -- one-off events seen while shown
+                marks = { passed = passed },   -- one-off events seen while shown
             }
         end
     end
@@ -423,8 +428,9 @@ function Engine.Load(guideOrKey, stepIndex, restore)
         save.step = stepIndex
         save.skipped = {}
         save.status = {}
+        save.passedLines = nil
     end
-    local steps = buildSteps(guide)
+    local steps = buildSteps(guide, save)
     local pos = #steps + 1
     for i, step in ipairs(steps) do
         if step.index >= save.step then
@@ -440,6 +446,23 @@ function Engine.Load(guideOrKey, stepIndex, restore)
     lastSignature = nil
     OXP.char.currentGuide = guide.key
     OXP.Send("GUIDE_LOADED", guide)
+    Engine.Refresh()
+    return true
+end
+
+--- Pass one line of a step by hand (GitHub #201: the quest it waits for
+--- was done another way). Kept for the character; `undo` brings it back.
+function Engine.PassGoal(pos, goal, undo)
+    local step = run and run.steps[pos]
+    if not step or not goal then return false end
+    local n
+    for i, g in ipairs(step.data) do if g == goal then n = i break end end
+    if not n then return false end
+    run.save.passedLines = run.save.passedLines or {}
+    run.save.passedLines[step.index .. ":" .. n] = (not undo) or nil
+    step.marks.passed = step.marks.passed or {}
+    step.marks.passed[goal] = (not undo) or nil
+    lastSignature = nil
     Engine.Refresh()
     return true
 end

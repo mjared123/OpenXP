@@ -12,6 +12,16 @@ local BLUE = "|cFF5AB8FF"
 -- Newest first.
 Welcome.CHANGELOG = {
     {
+        version = "2.0.15", date = "2026-12",
+        changes = {
+            "Class quests: starting guides show another race's Hunter, Shaman and Warlock quests only to the races that get them (a Tauren Hunter in Durotar no longer sees the Orc and Troll pet quests).",
+            "You can pass a single line of a step: Shift-right-click it on the card. Going back to the step later doesn't bring it back, so use it for lines the guide waits on by mistake.",
+            "Kharanos: Distracting Jarven is passed once Bitter Rivals is turned in (someone else may have distracted him for you).",
+            "Warlocks, Orb of Orahil: taking one acolyte's quest passes the other's, and Knowledge of the Orb of Orahil counts from either Stormwind or Ironforge.",
+            "Stranglethorn: Partial Mystical Notes, a drop from the Skullsplitter Mystics, is picked up if it drops and handed in at Booty Bay.",
+        },
+    },
+    {
         version = "2.0.14", date = "2026-12",
         changes = {
             "Druids starting outside their home zone (a Tauren in Durotar or Tirisfal, a Night Elf in Elwynn or Dun Morogh): the Bear Form steps now only show your own race's quests. Tauren and Night Elves no longer get the Skyborne skyboat to Zephras Isle, and Skyborne no longer get the Moonglade steps they can't take.",

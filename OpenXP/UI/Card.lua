@@ -778,6 +778,30 @@ local function NewLine(block)
     line.bar:SetPoint("LEFT", line.barBg, "LEFT")
     line.count = line:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     Style.TextColor(line.count, C.dim)
+    -- Shift-right-click passes a line the guide waits for by mistake (the
+    -- quest was done another way, GitHub #201); the card still drags and
+    -- right-clicks as before through it
+    line:EnableMouse(true)
+    line:RegisterForDrag("LeftButton")
+    line:SetScript("OnDragStart", function() f:GetScript("OnDragStart")(f) end)
+    line:SetScript("OnDragStop", function() f:GetScript("OnDragStop")(f) end)
+    line:SetScript("OnMouseDown", function() Card.dragged = false end)
+    line:SetScript("OnMouseUp", function(self, button)
+        if button == "RightButton" and IsShiftKeyDown and IsShiftKeyDown() and self.goal and self.pos then
+            Engine.PassGoal(self.pos, self.goal)
+            return
+        end
+        f:GetScript("OnMouseUp")(f, button)
+    end)
+    line:SetScript("OnEnter", function(self)
+        if not self.goal or self.done or not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+        GameTooltip:SetText(L("Shift-right-click: mark this line as done"), 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    line:SetScript("OnLeave", function(self)
+        if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
     return line
 end
 
@@ -1037,6 +1061,7 @@ local function LayoutBlock(b, step, pos, first)
         if data then
             line = line or NewLine(b)
             b.lines[i] = line
+            line.goal, line.pos, line.done = (not step.detour) and data.goal or nil, pos, data.done
             line:ClearAllPoints()
             line:SetPoint("TOPLEFT", b.title, "TOPLEFT", 0, -(y - 11))
             line:SetPoint("RIGHT", b, "RIGHT", -PAD, 0)

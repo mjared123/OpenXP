@@ -39,6 +39,8 @@ end
 function Goals.State(goal, marks)
     local def = kinds[goal[1]]
     if not def or not def.state then return "info" end
+    -- a line you passed by hand (right-click it on the card, GitHub #201)
+    if marks and marks.passed and marks.passed[goal] then return "skip" end
     return def.state(goal, marks or {})
 end
 
@@ -78,6 +80,23 @@ local function outOfReach(q)
 end
 Goals.OutOfReach = outOfReach
 
+-- A quest with others `instead` (one of two acolytes' quests, the same
+-- quest from another city's trainer): once you have or did one of those,
+-- this one is skipped (GitHub #200 #202).
+-- With `doneWith`, once one of those is turned in: Distracting Jarven is
+-- only a way to Bitter Rivals' barrel (GitHub #201).
+local function tookOther(g)
+    if not (g.instead or g.doneWith) or haveQuest(g.quest) then return false end
+    for _, q in ipairs(g.instead or {}) do
+        if haveQuest(q) then return true end
+    end
+    for _, q in ipairs(g.doneWith or {}) do
+        if Quests.IsTurnedIn(q) then return true end
+    end
+    return false
+end
+Goals.TookOther = tookOther
+
 Goals.Define("accept", {
     fields = { "quest" },
     state = function(g)
@@ -88,7 +107,7 @@ Goals.Define("accept", {
             local DB = OXP.QuestDB
             if DB and DB.Blocked and DB.Blocked(g.quest) then return "skip" end
         end
-        return outOfReach(g.quest) and "skip" or "todo"
+        return (outOfReach(g.quest) or tookOther(g)) and "skip" or "todo"
     end,
 })
 
@@ -97,7 +116,7 @@ Goals.Define("complete", {
     state = function(g)
         if Quests.IsTurnedIn(g.quest) then return "done" end
         if not Quests.IsOnQuest(g.quest) then
-            return (g.optional or outOfReach(g.quest)) and "skip" or "todo"
+            return (g.optional or outOfReach(g.quest) or tookOther(g)) and "skip" or "todo"
         end
         return done(Quests.IsObjectiveDone(g.quest, g.obj))
     end,
@@ -107,7 +126,7 @@ Goals.Define("turnin", {
     fields = { "quest" },
     state = function(g)
         if Quests.IsTurnedIn(g.quest) then return "done" end
-        if not Quests.IsOnQuest(g.quest) and (g.optional or outOfReach(g.quest)) then return "skip" end
+        if not Quests.IsOnQuest(g.quest) and (g.optional or outOfReach(g.quest) or tookOther(g)) then return "skip" end
         return "todo"
     end,
 })
@@ -163,7 +182,7 @@ Goals.Define("finish", {
     fields = { "quest" },
     state = function(g)
         if Quests.IsTurnedIn(g.quest) then return "done" end
-        if not Quests.IsOnQuest(g.quest) then return (g.optional or outOfReach(g.quest)) and "skip" or "todo" end
+        if not Quests.IsOnQuest(g.quest) then return (g.optional or outOfReach(g.quest) or tookOther(g)) and "skip" or "todo" end
         return done(Quests.IsComplete(g.quest))
     end,
 })

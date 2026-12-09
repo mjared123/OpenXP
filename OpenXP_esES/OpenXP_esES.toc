@@ -2,7 +2,7 @@
 ## Title: OpenXP - Spanish (Spain)
 ## Notes: Spanish (Spain) for OpenXP: the game's names, guide texts and menus. Loaded only when OpenXP's language is Español (España).
 ## Author: OpenXP contributors
-## Version: 2.0.14
+## Version: 2.0.15
 ## LoadOnDemand: 1
 ## X-License: GPL-3.0 (see LICENSE-DATA.txt for the names)
 
