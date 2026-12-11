@@ -217,6 +217,14 @@ function DB.Prereqs(id)
     return pre or nil
 end
 
+-- Quest items you buy rather than loot: the quest chain walk's arrow goes
+-- to where they're sold, not to the rare drop the data lists first (the
+-- Bronze Tube for Look to the Stars sent players to Thousand Needles: GitHub
+-- #209). { title, map, x, y } like SpotOf's.
+DB.BOUGHT = {
+    [4371] = { "Auction House (Bronze Tube)", 1453, 61.2, 71.3 },
+}
+
 --- { n = name, l = level, r = required level, s = start spot, f = finish spot, o = objective spots, q = row }
 function DB.Info(id)
     if DB.data.info then return DB.data.info[id] end
@@ -231,7 +239,7 @@ function DB.Info(id)
         for _, e in ipairs(o[2] or {}) do objs[#objs + 1] = SpotOf(DB.Get("Object", e[1]), zone) end
         for _, e in ipairs(o[3] or {}) do
             local item = DB.Get("Item", e[1])
-            local src = item and (item.npcDrops and item.npcDrops[1] and SpotOf(DB.Get("NPC", item.npcDrops[1]), zone)
+            local src = DB.BOUGHT[e[1]] or item and (item.npcDrops and item.npcDrops[1] and SpotOf(DB.Get("NPC", item.npcDrops[1]), zone)
                 or item.objectDrops and item.objectDrops[1] and SpotOf(DB.Get("Object", item.objectDrops[1]), zone))
             if src then objs[#objs + 1] = src end
         end

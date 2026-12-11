@@ -347,6 +347,7 @@ do local t = {
   ["Accept Call of Fire (|cOXP_FRIENDLY_Sessaria Skystride|r, beside |cOXP_FRIENDLY_Ayessa Dawnsinger|r: Call of Fire)"] = "Vedd fel: Call of Fire (|cOXP_FRIENDLY_Sessaria Skystride|r, mellette: |cOXP_FRIENDLY_Ayessa Dawnsinger|r: Call of Fire)",
   ["Accept Call of Fire (|cOXP_FRIENDLY_Swart|r, Razor Hill)"] = "Vedd fel: Call of Fire (|cOXP_FRIENDLY_Swart|r, {area:362|Razor Hill})",
   ["Accept Call of Fire (|cOXP_FRIENDLY_Xanis Flameweaver|r, a few steps from |cOXP_FRIENDLY_Clarice Foster|r on Spirit Rise)"] = "Vedd fel: Call of Fire (|cOXP_FRIENDLY_Xanis Flameweaver|r, pár lépésre ettől: |cOXP_FRIENDLY_Clarice Foster|r, itt: {area:1640|Spirit Rise})",
+  ["Accept Call of Fire (|cOXP_FRIENDLY_Xanis Flameweaver|r on Spirit Rise)"] = "Vedd fel: Call of Fire (|cOXP_FRIENDLY_Xanis Flameweaver|r, itt: {area:1640|Spirit Rise})",
   ["Accept Call of Water"] = "Vedd fel: Call of Water",
   ["Accept Call of Water (Keep it: the |cOXP_PICK_Spring Well|r is beside Tarren Mill, on the Hillsbrad guide)"] = "Vedd fel: Call of Water (Tartsd meg: |cOXP_PICK_Spring Well|r {area:272|Tarren Mill} mellett van, a(z) {area:287|Hillsbrad} guide-ban)",
   ["Accept Call of Water (for |cOXP_FRIENDLY_Islen Waterseer|r, next guide)"] = "Vedd fel: Call of Water (neki: |cOXP_FRIENDLY_Islen Waterseer|r, következő guide)",

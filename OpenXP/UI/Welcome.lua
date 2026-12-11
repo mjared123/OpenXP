@@ -12,6 +12,16 @@ local BLUE = "|cFF5AB8FF"
 -- Newest first.
 Welcome.CHANGELOG = {
     {
+        version = "2.0.16", date = "2026-12",
+        changes = {
+            "Targets list and item button: a drag always ends when you let go of the mouse, when the list redraws or just before combat starts. Before, the list could stay stuck to the mouse and lock up the game.",
+            "Theramore: Vimes's Report is left out, since Forever doesn't have it.",
+            "Shamans: Call of Fire from Xanis Flameweaver in Thunder Bluff is passed when you already carry the letter from Narm Skychaser, Swart or Searn Firewarder.",
+            "Look to the Stars: walking the quest chain, the arrow goes to the Stormwind Auction House for the Bronze Tube instead of to a rare drop in Thousand Needles.",
+            "Zephras Isle: the arrow for the Ursera Scavengers goes into their den instead of stopping at its mouth.",
+        },
+    },
+    {
         version = "2.0.15", date = "2026-12",
         changes = {
             "Class quests: starting guides show another race's Hunter, Shaman and Warlock quests only to the races that get them (a Tauren Hunter in Durotar no longer sees the Orc and Troll pet quests).",

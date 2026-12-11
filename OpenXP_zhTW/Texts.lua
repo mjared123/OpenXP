@@ -362,6 +362,7 @@ do local t = {
   ["Accept Call of Fire (|cOXP_FRIENDLY_Sessaria Skystride|r, beside |cOXP_FRIENDLY_Ayessa Dawnsinger|r: Call of Fire)"] = "接受任務：Call of Fire (|cOXP_FRIENDLY_瑟莎莉雅‧天行|r，在|cOXP_FRIENDLY_阿雅莎‧曦詠|r旁：Call of Fire)",
   ["Accept Call of Fire (|cOXP_FRIENDLY_Swart|r, Razor Hill)"] = "接受任務：火焰的召喚 (|cOXP_FRIENDLY_斯瓦特|r, {area:362|Razor Hill})",
   ["Accept Call of Fire (|cOXP_FRIENDLY_Xanis Flameweaver|r, a few steps from |cOXP_FRIENDLY_Clarice Foster|r on Spirit Rise)"] = "接受任務：火焰的召喚 (|cOXP_FRIENDLY_薩尼斯·織火|r，在{area:1640|Spirit Rise}上距|cOXP_FRIENDLY_克拉莉斯·弗斯特|r幾步遠)",
+  ["Accept Call of Fire (|cOXP_FRIENDLY_Xanis Flameweaver|r on Spirit Rise)"] = "接受任務：火焰的召喚 (|cOXP_FRIENDLY_薩尼斯·織火|r，在{area:1640|Spirit Rise}上)",
   ["Accept Call of Water"] = "接受任務：Call of Water",
   ["Accept Call of Water (Keep it: the |cOXP_PICK_Spring Well|r is beside Tarren Mill, on the Hillsbrad guide)"] = "接受任務：水之召喚 (留著它：|cOXP_PICK_靈魂之井|r就在{area:272|Tarren Mill}旁，{area:287|Hillsbrad}指南裡會用到)",
   ["Accept Call of Water (for |cOXP_FRIENDLY_Islen Waterseer|r, next guide)"] = "接受任務：水之召喚 (交給|cOXP_FRIENDLY_水之先知伊斯倫|r，見下一個指南)",

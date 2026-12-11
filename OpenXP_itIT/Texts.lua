@@ -347,6 +347,7 @@ do local t = {
   ["Accept Call of Fire (|cOXP_FRIENDLY_Sessaria Skystride|r, beside |cOXP_FRIENDLY_Ayessa Dawnsinger|r: Call of Fire)"] = "Accetta Call of Fire (|cOXP_FRIENDLY_Sessaria Skystride|r, accanto a |cOXP_FRIENDLY_Ayessa Dawnsinger|r: Call of Fire)",
   ["Accept Call of Fire (|cOXP_FRIENDLY_Swart|r, Razor Hill)"] = "Accetta Call of Fire (|cOXP_FRIENDLY_Swart|r, {area:362|Razor Hill})",
   ["Accept Call of Fire (|cOXP_FRIENDLY_Xanis Flameweaver|r, a few steps from |cOXP_FRIENDLY_Clarice Foster|r on Spirit Rise)"] = "Accetta Call of Fire (|cOXP_FRIENDLY_Xanis Flameweaver|r, a pochi passi da |cOXP_FRIENDLY_Clarice Foster|r su {area:1640|Spirit Rise})",
+  ["Accept Call of Fire (|cOXP_FRIENDLY_Xanis Flameweaver|r on Spirit Rise)"] = "Accetta Call of Fire (|cOXP_FRIENDLY_Xanis Flameweaver|r su {area:1640|Spirit Rise})",
   ["Accept Call of Water"] = "Accetta Call of Water",
   ["Accept Call of Water (Keep it: the |cOXP_PICK_Spring Well|r is beside Tarren Mill, on the Hillsbrad guide)"] = "Accetta Call of Water (Tienila: |cOXP_PICK_Spring Well|r è accanto a {area:272|Tarren Mill}, nella guida di {area:287|Hillsbrad})",
   ["Accept Call of Water (for |cOXP_FRIENDLY_Islen Waterseer|r, next guide)"] = "Accetta Call of Water (per |cOXP_FRIENDLY_Islen Waterseer|r, guida successiva)",

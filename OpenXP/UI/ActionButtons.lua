@@ -766,6 +766,7 @@ local function Saved(pos)
 end
 
 local placePending = false
+local moving = {} -- [frame] = settings key its spot is saved under (a drag in progress)
 
 -- Beside the card at `dy` below its top: on its left, or on its right when
 -- there's no room on the left (a card at the screen's left edge pushed the
@@ -784,6 +785,11 @@ end
 Buttons.BesideCard = BesideCard
 
 function Buttons.Place()
+    -- not while you're dragging one: it'd jump back under the mouse
+    if next(moving) ~= nil then
+        placePending = true
+        return
+    end
     if InCombat() then
         placePending = true -- secure buttons only move outside combat
         return
@@ -816,16 +822,46 @@ end
 -- Shift-drag moves the item button; the targets list moves by its title
 -- (any drag on it). Neither while frames are locked, nor in combat.
 item:RegisterForDrag("LeftButton")
+-- A drag always ends: the game sends no OnDragStop when the button or row
+-- you grabbed is hidden mid-drag (the targets list redraws its rows as mobs
+-- die), and a frame holding secure buttons can't be stopped once combat
+-- starts. So a move also stops when the mouse button is up, when the frame
+-- hides, and just before combat (GitHub #218: the Targets list stuck to the
+-- mouse and locked the game up after a guard pulled).
+local function StopMove(f)
+    local key = moving[f]
+    if not key then return end
+    moving[f] = nil
+    f:StopMovingOrSizing()
+    local point, _, rel, x, y = f:GetPoint()
+    if point then OXP.settings[key] = { point, rel, x, y } end
+    if placePending and next(moving) == nil and not (InCombatLockdown and InCombatLockdown()) then Buttons.Place() end
+end
+Buttons.StopMove = StopMove
+local function StopAll() for f in pairs(moving) do StopMove(f) end end
+Buttons.StopAllMoves = StopAll
+local moveWatch = CreateFrame("Frame")
+moveWatch:Hide()
+moveWatch:SetScript("OnUpdate", function(self)
+    if next(moving) == nil then self:Hide() return end
+    if not (IsMouseButtonDown and IsMouseButtonDown("LeftButton")) then StopAll() self:Hide() end
+end)
+local function StartMove(f, key)
+    if InCombatLockdown and InCombatLockdown() then return end
+    StopAll()
+    moving[f] = key
+    f:StartMoving()
+    moveWatch:Show()
+end
+Buttons.IsMoving = function(f) return moving[f] ~= nil end
+OXP.On("PLAYER_REGEN_DISABLED", StopAll)
+
 item:SetScript("OnDragStart", function(self)
     if OXP.settings.lockFrames or not (IsShiftKeyDown and IsShiftKeyDown()) then return end
-    if InCombatLockdown and InCombatLockdown() then return end
-    self:StartMoving()
+    StartMove(self, "itemButtonPos")
 end)
-item:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
-    local point, _, rel, x, y = self:GetPoint()
-    OXP.settings.itemButtonPos = { point, rel, x, y }
-end)
+item:SetScript("OnDragStop", StopMove)
+item:HookScript("OnHide", StopMove)
 item:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     if self.itemID then GameTooltip:SetItemByID(self.itemID) end
@@ -844,14 +880,10 @@ item:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 box:SetScript("OnDragStart", function(self)
     if OXP.settings.lockFrames and not (IsAltKeyDown and IsAltKeyDown()) then return end
-    if InCombatLockdown and InCombatLockdown() then return end
-    self:StartMoving()
+    StartMove(self, "targetsPos")
 end)
-box:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
-    local point, _, rel, x, y = self:GetPoint()
-    OXP.settings.targetsPos = { point, rel, x, y }
-end)
+box:SetScript("OnDragStop", StopMove)
+box:HookScript("OnHide", StopMove)
 
 local function Soon() OXP.Soon("ACTION_BUTTONS", Buttons.Refresh) end
 Buttons.Soon = Soon

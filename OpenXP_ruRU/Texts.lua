@@ -362,6 +362,7 @@ do local t = {
   ["Accept Call of Fire (|cOXP_FRIENDLY_Sessaria Skystride|r, beside |cOXP_FRIENDLY_Ayessa Dawnsinger|r: Call of Fire)"] = "Возьмите задание «Зов Огня» (|cOXP_FRIENDLY_Сессария Небесная Странница|r, рядом с |cOXP_FRIENDLY_Айесса Певица Рассвета|r: Зов Огня)",
   ["Accept Call of Fire (|cOXP_FRIENDLY_Swart|r, Razor Hill)"] = "Возьмите задание «Зов огня» (|cOXP_FRIENDLY_Злобр|r, {area:362|Razor Hill})",
   ["Accept Call of Fire (|cOXP_FRIENDLY_Xanis Flameweaver|r, a few steps from |cOXP_FRIENDLY_Clarice Foster|r on Spirit Rise)"] = "Возьмите задание «Зов огня» (|cOXP_FRIENDLY_Ксаварик|r, в паре шагов от NPC |cOXP_FRIENDLY_Клариса Фостер|r в локации {area:1640|Spirit Rise})",
+  ["Accept Call of Fire (|cOXP_FRIENDLY_Xanis Flameweaver|r on Spirit Rise)"] = "Возьмите задание «Зов огня» (|cOXP_FRIENDLY_Ксаварик|r в локации {area:1640|Spirit Rise})",
   ["Accept Call of Water"] = "Возьмите задание «Зов Воды»",
   ["Accept Call of Water (Keep it: the |cOXP_PICK_Spring Well|r is beside Tarren Mill, on the Hillsbrad guide)"] = "Возьмите задание «Зов воды» (Сохраните: |cOXP_PICK_Колодец источника|r находится рядом с местом {area:272|Tarren Mill}, в гайде по {area:287|Hillsbrad})",
   ["Accept Call of Water (for |cOXP_FRIENDLY_Islen Waterseer|r, next guide)"] = "Возьмите задание «Зов Воды» (для NPC |cOXP_FRIENDLY_Ислен Заклинатель Воды|r, следующий гайд)",

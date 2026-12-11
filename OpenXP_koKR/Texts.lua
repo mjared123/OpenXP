@@ -361,6 +361,7 @@ do local t = {
   ["Accept Call of Fire (|cOXP_FRIENDLY_Sessaria Skystride|r, beside |cOXP_FRIENDLY_Ayessa Dawnsinger|r: Call of Fire)"] = "불의 부름 퀘스트 수락 (|cOXP_FRIENDLY_세사리아 스카이스트라이드|r 옆의 |cOXP_FRIENDLY_아에사 돈싱어|r: 불의 부름)",
   ["Accept Call of Fire (|cOXP_FRIENDLY_Swart|r, Razor Hill)"] = "불의 부름 퀘스트 수락 (|cOXP_FRIENDLY_스워트|r, {area:362|Razor Hill})",
   ["Accept Call of Fire (|cOXP_FRIENDLY_Xanis Flameweaver|r, a few steps from |cOXP_FRIENDLY_Clarice Foster|r on Spirit Rise)"] = "불의 부름 퀘스트 수락 (|cOXP_FRIENDLY_사니스 프레임위버|r, {area:1640|Spirit Rise}의 |cOXP_FRIENDLY_클라리스 포스터|r에서 몇 걸음)",
+  ["Accept Call of Fire (|cOXP_FRIENDLY_Xanis Flameweaver|r on Spirit Rise)"] = "불의 부름 퀘스트 수락 (|cOXP_FRIENDLY_사니스 프레임위버|r, {area:1640|Spirit Rise})",
   ["Accept Call of Water"] = "물의 부름 퀘스트 수락",
   ["Accept Call of Water (Keep it: the |cOXP_PICK_Spring Well|r is beside Tarren Mill, on the Hillsbrad guide)"] = "물의 부름 퀘스트 수락 (보관하세요: |cOXP_PICK_우물|r은(는) {area:287|Hillsbrad} 가이드에서 {area:272|Tarren Mill} 옆에 있습니다)",
   ["Accept Call of Water (for |cOXP_FRIENDLY_Islen Waterseer|r, next guide)"] = "물의 부름 퀘스트 수락 (다음 가이드에서 |cOXP_FRIENDLY_이슬렌 워터시어|r용)",
