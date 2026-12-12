@@ -72,13 +72,36 @@ local function QuestIdHere()
 end
 
 -- The quest window: offered, asking for items, or the reward
+local pendingAcceptID
+
+local function AcceptOfferedQuest(questID)
+    AcceptQuest()
+    Auto.last = "accept " .. questID
+end
+
 OXP.On("QUEST_DETAIL", function()
+    pendingAcceptID = nil
     if not On("autoAccept") then return end
     local id = QuestIdHere()
-    if id and GuideQuests("accept")[id] then
-        AcceptQuest()
-        Auto.last = "accept " .. id
+    if not id or not GuideQuests("accept")[id] then return end
+    if OXP.settings.autoAcceptWaitForSpoken ~= true then
+        AcceptOfferedQuest(id)
+        return
     end
+
+    -- Let Spoken capture the offer before AcceptQuest closes it.
+    pendingAcceptID = id
+    OXP.Soon("AUTO_ACCEPT_QUEST", function()
+        local questID = pendingAcceptID
+        pendingAcceptID = nil
+        if not questID or not On("autoAccept") or QuestIdHere() ~= questID then return end
+        if OXP.Quests.IsOnQuest(questID) or not GuideQuests("accept")[questID] then return end
+        AcceptOfferedQuest(questID)
+    end)
+end)
+
+OXP.On("QUEST_FINISHED", function()
+    pendingAcceptID = nil
 end)
 
 OXP.On("QUEST_PROGRESS", function()
