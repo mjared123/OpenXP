@@ -36,17 +36,21 @@ addon.travelData = {
         -- WoW Forever: the Menethil boat now runs a one-way loop, Menethil ->
         -- Southshore -> Auberdine -> Menethil (fan sites reading the 1.60.1
         -- client; Matt confirmed it in game 2026-11-11). secs: about 100 for
-        -- waiting and docking plus the path length at ~13 yd/s.
+        -- waiting and docking plus the path length at ~13 yd/s. The
+        -- Southshore dock is the pier south of town (Forever client tables),
+        -- not the town itself (GitHub #207).
         {kind = "boat", a = {1439, 32.4, 43.8}, an = "Auberdine", b = {1437, 4.6, 57.0}, bn = "Menethil Harbor",
          secs = 265, faction = "Alliance", oneway = true},
-        {kind = "boat", a = {1437, 4.6, 57.0}, an = "Menethil Harbor", b = {1424, 46.4, 50.2}, bn = "Southshore",
+        {kind = "boat", a = {1437, 4.6, 57.0}, an = "Menethil Harbor", b = {1424, 50.55, 69.87}, bn = "Southshore",
          secs = 355, faction = "Alliance", oneway = true},
-        {kind = "boat", a = {1424, 46.4, 50.2}, an = "Southshore", b = {1439, 32.4, 43.8}, bn = "Auberdine",
+        {kind = "boat", a = {1424, 50.55, 69.87}, an = "Southshore", b = {1439, 32.4, 43.8}, bn = "Auberdine",
          secs = 250, faction = "Alliance", oneway = true},
         -- WoW Forever: Stormwind Harbor <-> Auberdine. Both docks from the
         -- free Forever guides' "Take the boat" steps (world coords
-        -- 1330.1,-8645.4 in Stormwind and 929.1,6543.6 in Darkshore).
-        {kind = "boat", a = {1453, 3.8, 40.9}, an = "Stormwind Harbor", b = {1439, 30.7, 41.0}, bn = "Auberdine",
+        -- 1330.1,-8645.4 in Stormwind and 929.1,6543.6 in Darkshore). The
+        -- Stormwind end is the harbor pier on the Stormwind City map (client
+        -- tables); it used to be ~370 yards off, by the canals (#207).
+        {kind = "boat", a = {1453, 22.48, 56.56}, an = "Stormwind Harbor", b = {1439, 30.7, 41.0}, bn = "Auberdine",
          secs = 220, faction = "Alliance"},
         {kind = "boat", a = {1437, 5.0, 63.4}, an = "Menethil Harbor", b = {1445, 71.6, 56.4}, bn = "Theramore",
          secs = 240, faction = "Alliance"},

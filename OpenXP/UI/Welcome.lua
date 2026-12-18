@@ -12,6 +12,13 @@ local BLUE = "|cFF5AB8FF"
 -- Newest first.
 Welcome.CHANGELOG = {
     {
+        version = "2.1.4", date = "2026-12",
+        changes = {
+            "Boats: the Southshore dock is the pier south of town, not the middle of town, and the Stormwind Harbor dock is on the harbor pier, so the arrow and travel plan take you to the boat.",
+            "A quest passed on a guess and taken later: when the guide reaches its turn-in and you haven't done it, it goes back to the step with its objectives, then straight back to the turn-ins.",
+        },
+    },
+    {
         version = "2.1.3", date = "2026-12",
         changes = {
             "Flight times are shared: when you land, OpenXP players in your group and guild get how long the flight took, and you get theirs, so the flight timer knows flights you haven't taken yet. Nothing shows in chat. Settings > Buttons and timers > Share flight times.",

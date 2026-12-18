@@ -380,13 +380,90 @@ local function noteOutOfReach(step)
     end
 end
 
+-- Going back for a quest's objectives (GitHub #217). A pickup passed on a
+-- guess (the giver didn't seem to offer it) also passes the step with its
+-- objectives; take the quest later and the step that hands it in asked for
+-- the turn-in of a quest you hadn't done. Now, when a shown step waits to
+-- hand in a quest you have but haven't finished, and an earlier step you
+-- passed (not one you skipped by hand) has that quest's objectives still to
+-- do, the guide goes back to that step, and once it's done comes straight
+-- back to where it was (save.detour: data indexes `at` and `back`; the steps
+-- between are left as they were).
+local QUEST_WORK = { complete = true, finish = true }
+
+local function unfinishedTurnins()
+    local out
+    local pos = run.pos
+    while run.steps[pos] do
+        local step = run.steps[pos]
+        for _, goal in ipairs(step.goals) do
+            local q = goal.quest
+            if goal[1] == "turnin" and q and OXP.Quests.IsOnQuest(q) and not OXP.Quests.IsComplete(q)
+                and Goals.State(goal, step.marks) == "todo" then
+                out = out or {}
+                out[q] = true
+            end
+        end
+        if not step.completewith then break end
+        pos = pos + 1
+    end
+    return out
+end
+
+local function passedWorkFor(quests)
+    for p = run.pos - 1, 1, -1 do
+        local step = run.steps[p]
+        -- (a step that counts as done anyway, such as a completewith step
+        -- whose next step is done, or one gone back to once, isn't)
+        if not ((run.wentBack and run.wentBack[step.index]) or stepDone(p)) then
+            for _, goal in ipairs(step.goals) do
+                if QUEST_WORK[goal[1]] and quests[goal.quest] and Goals.State(goal, step.marks) == "todo" then
+                    return p
+                end
+            end
+        end
+    end
+end
+
+local function goBackForObjectives()
+    -- (not from a step you picked by hand, Engine.GoTo)
+    if run.held == run.pos or run.picked == run.pos or run.restored or run.save.detour then return end
+    local quests = unfinishedTurnins()
+    if not quests then return end
+    local p = passedWorkFor(quests)
+    if not p then return end
+    run.save.detour = { at = run.steps[p].index, back = run.steps[run.pos].index }
+    run.wentBack = run.wentBack or {}
+    run.wentBack[run.steps[p].index] = true
+    run.pos = p
+end
+
+-- Back from such a detour: past its step (done or skipped), straight to
+-- where the guide was. Anywhere else (you picked another step) ends it.
+local function detourBack()
+    local d = run.save.detour
+    if not d then return end
+    local at, back = Engine.PositionOf(d.at), Engine.PositionOf(d.back)
+    if not (at and back) or run.pos < at or run.pos >= back then
+        run.save.detour = nil
+    elseif run.pos > at then
+        run.save.detour = nil
+        run.pos = back
+    end
+end
+
 function Engine.Refresh()
     if not run then return end
     local before = run.pos
     while run.pos <= #run.steps do
+        detourBack()
         if run.held == run.pos then break end
         if run.restored and restoreHolds() then break end
-        if not stepDone(run.pos) then break end
+        if not stepDone(run.pos) then
+            -- (when it goes back, that step waits for the objectives)
+            goBackForObjectives()
+            break
+        end
         noteOutOfReach(run.steps[run.pos])
         run.pos = run.pos + 1
     end
@@ -429,6 +506,7 @@ function Engine.Load(guideOrKey, stepIndex, restore)
         save.skipped = {}
         save.status = {}
         save.passedLines = nil
+        save.detour = nil
     end
     local steps = buildSteps(guide, save)
     local pos = #steps + 1
@@ -513,6 +591,8 @@ function Engine.GoTo(pos, noHold)
     end
     local index = run.steps[pos].index
     run.revisit = { pos = pos, skipped = run.save.skipped[index], status = run.save.status[index] }
+    run.save.detour = nil
+    run.picked = pos
     run.pos = pos
     run.finished = nil
     run.restored = nil
@@ -578,6 +658,7 @@ function Engine.Place(guideOrKey, index, skipped, status)
     save.step = index or 1
     save.skipped = {}
     save.status = {}
+    save.detour = nil
     for i in pairs(skipped or {}) do save.skipped[i] = true end
     for i, s in pairs(status or {}) do save.status[i] = s end
     return Engine.Load(guide)
