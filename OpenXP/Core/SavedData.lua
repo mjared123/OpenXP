@@ -65,6 +65,7 @@ local ACCOUNT_DEFAULTS = {
         autoSkip = true,           -- pass quests it thinks you can't or needn't take (off: GitHub #225)
         -- automation (hold Shift to pause it)
         autoAccept = true,         -- accept the quests the guide picks up
+        autoAcceptWaitForSpoken = false,
         autoTurnIn = true,         -- turn in the guide's quests once complete
         autoTurnInAny = true,      -- and any other completed quest in your log
         autoReward = true,         -- take the reward when there is no real choice

@@ -135,6 +135,39 @@ do
 end
 
 ------------------------------------------------------------------------
+print("-- auto-accept: opt-in delay for Spoken")
+do
+    local game, OXP = newGame({ level = 21 })
+    addGuide(OXP, { { { "accept", quest = 7001 } } })
+    local w = questWindow(game)
+    w.questID = 7001
+    t.eq(OXP.settings.autoAcceptWaitForSpoken, false, "the delay is off by default")
+    t.eq(w.event("QUEST_DETAIL"), "accept", "accepts immediately by default")
+
+    local capturedQuest
+    local listener = CreateFrame("Frame")
+    listener:RegisterEvent("QUEST_DETAIL")
+    listener:SetScript("OnEvent", function() capturedQuest = GetQuestID() end)
+    OXP.settings.autoAcceptWaitForSpoken = true
+    t.eq(w.event("QUEST_DETAIL"), "", "the offer stays open during event dispatch")
+    t.eq(capturedQuest, 7001, "a later listener can capture the offer")
+    t.eq(w.event("QUEST_DETAIL"), "", "a repeated event also leaves the offer open")
+    game:Flush()
+    t.eq(table.concat(w.calls, ","), "accept", "auto-accepts once on the next frame")
+
+    w.event("QUEST_DETAIL")
+    w.event("QUEST_FINISHED")
+    game:Flush()
+    t.eq(#w.calls, 0, "does not accept after the offer closes even if its ID is still reported")
+
+    w.event("QUEST_DETAIL")
+    w.shift = true
+    game:Flush()
+    t.eq(#w.calls, 0, "Shift can cancel the pending accept")
+    t.eq(#game.errors, 0, "no Lua errors: " .. table.concat(game.errors, " | "))
+end
+
+------------------------------------------------------------------------
 print("-- auto turn-in: any completed quest in your log, not just the guide's")
 do
     local game, OXP = newGame({ level = 21 })
@@ -536,7 +569,7 @@ do
     local _, OXP = newGame({ level = 1 })
     OXP.Settings.Show()
     local s = OXP.settings
-    for _, key in ipairs({ "autoAccept", "autoTurnIn", "autoTurnInAny", "autoReward", "autoBestReward", "skipGossip",
+    for _, key in ipairs({ "autoAccept", "autoAcceptWaitForSpoken", "autoTurnIn", "autoTurnInAny", "autoReward", "autoBestReward", "skipGossip",
                            "itemButton", "targetButton", "flightTimer", "hearthReminder" }) do
         t.ok(s[key] ~= nil, "setting " .. key .. " has a default")
     end
