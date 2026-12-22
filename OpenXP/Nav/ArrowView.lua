@@ -58,7 +58,7 @@ local function DistanceColour(yards)
     return { r, math.max(0.2, g), 0.35 }
 end
 
--- the docked dial's size: 40 px at Arrow size 100%, 30 to 60 px
+-- the docked dial's size: 40 px at Arrow size 100%, up to 60 px
 local INLINE_DIAL = 40
 
 --- A new arrow view drawn on `f` (a frame you own and place); `opts.inline`
@@ -114,7 +114,7 @@ function View:Restyle()
     local f, s = self.frame, S()
     local scale, text = s.arrowScale or 1, s.arrowText or 12
     if self.inline then
-        scale = math.max(30, math.min(60, INLINE_DIAL * scale)) / 80
+        scale = math.max(INLINE_DIAL * 0.1, math.min(60, INLINE_DIAL * scale)) / 80
         text = math.min(text, 16) -- one row of the card, not a poster
     end
     local style = View.STYLES[s.arrowStyle] or View.STYLES.chevron

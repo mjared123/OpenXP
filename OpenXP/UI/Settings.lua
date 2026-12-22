@@ -260,7 +260,7 @@ local PAGES = {
         Toggle(p, "arrowStraight", L("Point straight at the spot"),
             L("Off: the arrow follows the walking path round hills and buildings. On: a straight line to the spot."))
         Toggle(p, "arrowShowLabel", L("Step text"), L("What to do there, under the distance."))
-        Slider(p, "arrowScale", L("Arrow size"), nil, 0.6, 2, 0.05, Pct)
+        Slider(p, "arrowScale", L("Arrow size"), nil, 0.1, 2, 0.05, Pct)
         Slider(p, "arrowAlpha", L("Arrow opacity"), nil, 0.2, 1, 0.05, Pct)
         Slider(p, "arrowText", L("Arrow text size"), nil, 9, 20, 1, function(v) return tostring(v) end)
         Heading(p, L("Travel"))
