@@ -1256,6 +1256,8 @@ bar.settings:SetPoint("RIGHT", bar.collapse, "LEFT", -2, 0)
 -- step list (that is "Step 16 / 52" in the header, and the menu's first row)
 bar.menu = Btn(bar, "more", L("Menu: all steps, pick a guide, skipped quest chains, feedback"), function() OXP.GuidePicker.Toggle(bar.menu) end)
 bar.menu:SetPoint("RIGHT", bar.settings, "LEFT", -2, 0)
+bar.fit = Btn(bar, "fit", L("Fit the guide above the social button"), function() Card.FitToContent() end)
+bar.fit:SetPoint("RIGHT", bar.menu, "LEFT", -2, 0)
 
 -- "More" at the foot of the steps when they don't fit: the steps take the
 -- room of "Up next" and scroll with the wheel. The card itself stays put.
@@ -1331,7 +1333,8 @@ function Card.Signature()
     local parts = {
         tostring(Engine.GetGuide()), Engine.GetPosition() or 0, Card.ticks,
         Card.width or 0, Card.height or 0, s.cardScale or 1, s.fontSize or 0, s.font or "",
-        s.cardCollapsed and 1 or 0, s.lockFrames and 1 or 0, Card.detour and 1 or 0,
+        s.cardCollapsed and 1 or 0, s.lockFrames and 1 or 0, s.cardFitButton and 1 or 0,
+        Card.detour and 1 or 0,
         Card.sizing and 1 or 0, Engine.IsHeld() and 1 or 0,
         Card.here and Card.here.pos or 0, Card.expanded and 1 or 0,
         s.skin or "", s.cardOpacity or 1,
@@ -1422,24 +1425,33 @@ local function LayoutCollapsed(shown, current, total)
 end
 
 local function LayoutBar(detourStep, current)
-    local wide = Width() >= 360
+    local furthest = Engine.GetFurthest()
+    local looking = not detourStep and Engine.IsHeld() and furthest and furthest > current
+    if looking then bar.resume.label:SetText(fmt(L("Back to %d"), furthest)) end
+    local middle = detourStep and bar.stop or looking and bar.resume or bar.find
+    -- Reserve the gaps and resize grip. Only show the middle button's
+    -- localized caption if it fits beside the icons.
+    local s = Settings()
+    bar.fit:SetShown(s.cardFitButton and not s.lockFrames)
+    local icons = bar.fit:IsShown() and 6 or 5
+    local room = Width() - 44
+    local labelW = math.max(116, math.ceil(middle.label:GetStringWidth() or 0) + 44)
+    local wide = Width() >= 360 and room >= labelW + icons * 26
     local slim = Width() < 300
     local bw = Width() < 250 and 26 or slim and 30 or 40
-    for _, btn in ipairs({ bar.prev, bar.next, bar.menu, bar.settings, bar.collapse }) do btn:SetWidth(bw) end
+    bw = math.min(bw, math.floor(wide and (room - labelW) / icons or room / (icons + 1)))
+    for _, btn in ipairs({ bar.prev, bar.next, bar.fit, bar.menu, bar.settings, bar.collapse }) do btn:SetWidth(bw) end
     bar.collapse:ClearAllPoints()
     bar.collapse:SetPoint("RIGHT", slim and -18 or -20, 0)
     for _, btn in ipairs({ bar.find, bar.stop, bar.resume }) do
-        btn:SetWidth(wide and 116 or bw)
+        btn:SetWidth(wide and labelW or bw)
         btn.label:SetShown(wide)
         btn.icon:ClearAllPoints()
         if wide then btn.icon:SetPoint("LEFT", 10, 0) else btn.icon:SetPoint("CENTER") end
     end
-    local furthest = Engine.GetFurthest()
-    local looking = not detourStep and Engine.IsHeld() and furthest and furthest > current
-    if looking then bar.resume.label:SetText(fmt(L("Back to %d"), furthest)) end
-    bar.find:SetShown(not detourStep and not looking)
-    bar.stop:SetShown(detourStep ~= nil)
-    bar.resume:SetShown(looking and true or false)
+    bar.find:SetShown(middle == bar.find)
+    bar.stop:SetShown(middle == bar.stop)
+    bar.resume:SetShown(middle == bar.resume)
 end
 
 local function LayoutHeader(guide, current, total, detourStep, detourIndex)
@@ -1622,6 +1634,67 @@ function Card.Refresh(force)
     end
 end
 Card.Refresh = OXP.Perf.Wrap("card redraw", Card.Refresh)
+
+-- A one-click fit. Use the same row measurements as the visible card, including
+-- wrapped quest text, progress bars and warning buttons. Keep the size on later steps.
+function Card.FitToContent()
+    local s = Settings()
+    if not s.cardFitButton or s.lockFrames or s.cardCollapsed or Card.sizing or not Engine.GetGuide() then return end
+    Card.Refresh(true)
+
+    -- Express the screen and the top of the social button in card units.
+    local scale = f:GetEffectiveScale()
+    local ratio = UIParent:GetEffectiveScale() / scale
+    local screenH = UIParent:GetHeight() * ratio
+    local maxW = math.min(MAX_W, math.floor(UIParent:GetWidth() * ratio))
+    if maxW < MIN_W or screenH < MIN_H then return end
+    local bottom = 0
+    for _, name in ipairs({ "QuickJoinToastButton", "FriendsMicroButton", "ChatFrame1Tab", "ChatFrame1" }) do
+        local anchor = _G[name]
+        local top = anchor and anchor:IsVisible() and anchor:GetTop()
+        if top then
+            bottom = top * anchor:GetEffectiveScale() / scale + 6 * ratio
+            break
+        end
+    end
+    bottom = Clamp(bottom, 0, screenH - MIN_H)
+    local maxH = Clamp(math.floor(screenH - bottom), MIN_H, MAX_H)
+
+    local function textWidth(text)
+        return (text.GetUnboundedStringWidth and text:GetUnboundedStringWidth()) or text:GetStringWidth() or 0
+    end
+    local minW = math.max(240, textWidth(header.zone) + 2 * PAD,
+        textWidth(header.range) + textWidth(header.step) + 28 + 2 * PAD)
+    for _, b in ipairs(blocks) do
+        if b:IsShown() and b.warn and b.warn:IsShown() then
+            for _, btn in ipairs({ b.warn.get, b.warn.back, b.warn.chain, b.warn.finish, b.warn.skip }) do
+                if btn:IsShown() then minW = math.max(minW, btn:GetWidth() + 2 * PAD + 46) end
+            end
+        end
+    end
+
+    -- Try a few widths, including the widest available. Prefer the least
+    -- scrolling, then the smallest footprint.
+    local shown = PickSteps(Engine.GetPosition() or 1)
+    local fixed = 1 + header:GetHeight() + 2 + (dock:IsShown() and dock:GetHeight() or 0) + BAR_H + 4
+    local bestW, bestH, bestOverflow, bestArea
+    for candidate = math.min(maxW, math.ceil(minW)), maxW + 31, 32 do
+        Card.width = math.min(candidate, maxW)
+        local need = math.max(MIN_H, math.ceil(LayoutBlocks(shown) + fixed))
+        local h = math.min(need, maxH)
+        local excess, area = need - h, Card.width * h
+        if not bestW or excess < bestOverflow or (excess == bestOverflow and area < bestArea) then
+            bestW, bestH, bestOverflow, bestArea = Card.width, h, excess, area
+        end
+    end
+    Card.width, Card.height = bestW, bestH
+    s.cardWidth, s.cardHeight = bestW, bestH
+    Card.expanded, Card.scroll = bestOverflow > 0, 0
+    f:ClearAllPoints()
+    f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, bottom)
+    Card.Refresh(true)
+    SavePosition()
+end
 
 ---------------------------------------------------------------------------
 -- Here first: a later step you're standing next to
