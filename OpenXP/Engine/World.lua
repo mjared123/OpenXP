@@ -121,7 +121,8 @@ function World.TaxiNodeEnglishName(i)
     -- no node id: the data's flight master nearest where this one stands
     if mapID and TaxiNodePosition and OXP.Places then
         local x, y = TaxiNodePosition(i)
-        local wx, wy, inst = x and OXP.Places.ToWorld(mapID, x * 100, y * 100)
+        if not (x and y) then return own end
+        local wx, wy, inst = OXP.Places.ToWorld(mapID, x * 100, y * 100)
         if wx then
             local best, bd
             for _, n in pairs(nodes) do
