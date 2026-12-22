@@ -350,6 +350,7 @@ end
 --- The taxi map node for the wanted flight: index, name; nil when the
 --- step has no flight, the node isn't on this map or can't be flown to.
 function Auto.FlightNode(orTravel)
+    if OXP.Card.detour then return nil end -- the guide's flight is unrelated to the quest walk
     local g = Auto.WantedFlight() or (orTravel and Auto.TravelFlight())
     if not g then return nil end
     for i = 1, (NumTaxiNodes and NumTaxiNodes() or 0) do

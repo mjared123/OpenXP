@@ -225,6 +225,16 @@ DB.BOUGHT = {
     [4371] = { "Auction House (Bronze Tube)", 1453, 61.2, 71.3 },
 }
 
+local function objectiveSpot(kind, id, zone)
+    if kind == "kill" or kind == "talk" then return SpotOf(DB.Get("NPC", id), zone) end
+    if kind == "object" then return SpotOf(DB.Get("Object", id), zone) end
+    if kind == "item" then
+        if DB.BOUGHT[id] then return DB.BOUGHT[id] end
+        local item = DB.Get("Item", id)
+        if item then return Ender({ item.npcDrops, item.objectDrops }, zone) end
+    end
+end
+
 --- { n = name, l = level, r = required level, s = start spot, f = finish spot, o = objective spots, q = row }
 function DB.Info(id)
     if DB.data.info then return DB.data.info[id] end
@@ -233,21 +243,70 @@ function DB.Info(id)
     if not q then return nil end
     local zone = q.zoneOrSort
     local objs = {}
-    local o = q.objectives
-    if type(o) == "table" then
-        for _, e in ipairs(o[1] or {}) do objs[#objs + 1] = SpotOf(DB.Get("NPC", e[1]), zone) end
-        for _, e in ipairs(o[2] or {}) do objs[#objs + 1] = SpotOf(DB.Get("Object", e[1]), zone) end
-        for _, e in ipairs(o[3] or {}) do
-            local item = DB.Get("Item", e[1])
-            local src = DB.BOUGHT[e[1]] or item and (item.npcDrops and item.npcDrops[1] and SpotOf(DB.Get("NPC", item.npcDrops[1]), zone)
-                or item.objectDrops and item.objectDrops[1] and SpotOf(DB.Get("Object", item.objectDrops[1]), zone))
-            if src then objs[#objs + 1] = src end
+    -- Match the log's objective numbers, including gaps without a known
+    -- spot. Grouping by creature/object/item changes the order in Forever.
+    if q.objectiveList then
+        for i, e in ipairs(q.objectiveList) do
+            objs[i] = objectiveSpot(e.kind, e.target, zone)
+        end
+    elseif type(q.objectives) == "table" then
+        local i = 0
+        for k, kind in ipairs({ "kill", "object", "item" }) do
+            for _, e in ipairs(q.objectives[k] or {}) do
+                i = i + 1
+                objs[i] = objectiveSpot(kind, e[1], zone)
+            end
         end
     end
     local info = { n = q.name, l = q.level or q.questLevel or 0, r = q.requiredLevel or 0,
                    s = Ender(q.startedBy, zone), f = Ender(q.finishedBy, zone), o = objs, q = q }
     infoCache[id] = info
     return info
+end
+
+-- A few quests have no spawn in either database. Only fall back to an
+-- explicit waypoint for this exact quest action on the player's route.
+local spotGuide, routeSpots
+local function collectSpots(list, guide, id, kind, obj)
+    for _, step in ipairs(guide.steps) do
+        for i, g in ipairs(step) do
+            if g.quest == id and g[1] == kind and g.obj == obj and OXP.Filters.Matches(step.only)
+                and OXP.Filters.Matches(g.only) then
+                local point, person = step[i - 1], step[i + 1]
+                local map = point and point[1] == "goto" and OXP.Places.MapID(point.zone)
+                if map and point.x and point.y and OXP.Filters.Matches(point.only) then
+                    local name = person and person[1] == "target" and OXP.Filters.Matches(person.only) and person.name
+                    list[#list + 1] = { when = step.when, spot = { name or nil, map, point.x, point.y } }
+                end
+            end
+        end
+    end
+end
+
+function DB.QuestSpot(id, kind, obj)
+    local info = DB.Info(id)
+    if info then
+        local spot = (kind == "accept" and info.s) or (kind == "turnin" and info.f)
+            or (kind == "complete" and info.o and info.o[obj])
+        if spot then return spot end -- including quests started by using an item
+    end
+    local guide = OXP.Engine.GetGuide()
+    if not guide then return nil end
+    if guide ~= spotGuide then spotGuide, routeSpots = guide, {} end
+    local key = kind .. ":" .. id .. ":" .. (obj or 0)
+    local list = routeSpots[key]
+    if not list then
+        list = {}
+        collectSpots(list, guide, id, kind, obj)
+        for _, g in ipairs(OXP.Registry.ForPlayer(nil, guide.group)) do
+            if g ~= guide then collectSpots(list, g, id, kind, obj) end
+        end
+        routeSpots[key] = list
+    end
+    -- The previous quest in this very walk can unlock a different step.
+    for _, entry in ipairs(list) do
+        if OXP.Goals.WhenHolds(entry.when) then return entry.spot end
+    end
 end
 
 --- For a quest in a chain of quests with the same name (Call of Earth

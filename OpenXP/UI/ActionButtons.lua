@@ -345,10 +345,10 @@ end
 -- who to talk to or what to kill for the walk's quest
 local function WalkTarget(id)
     local Quests, QuestDB = OXP.Quests, OXP.QuestDB
-    local info = QuestDB.Info(id) or {}
     if not Quests.IsOnQuest(id) then
         -- picked up from a person (an item or object start has no one to target)
-        return info.s and info.s[2] ~= 0 and info.s[1] or nil
+        local start = QuestDB.QuestSpot(id, "accept")
+        return start and start[2] ~= 0 and OXP.Locale.Name(start[1]) or nil
     end
     for i = 1, 8 do
         local o = Quests.GetObjective(id, i)
@@ -361,7 +361,8 @@ local function WalkTarget(id)
             return nil
         end
     end
-    return info.f and info.f[1] or nil
+    local finish = QuestDB.QuestSpot(id, "turnin")
+    return finish and OXP.Locale.Name(finish[1]) or nil
 end
 
 -- A step's "item" lines ("Use the flare on ...") belong to the goal line
