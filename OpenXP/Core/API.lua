@@ -33,7 +33,7 @@ local function QuestGoals(step)
     local goals, seen = {}, {}
     for _, goal in ipairs(step.goals or {}) do
         local kind = goal[1]
-        if QUEST_GOALS[kind] and type(goal.quest) == "number" then
+        if QUEST_GOALS[kind] and type(goal.quest) == "number" and not OXP.Goals.Passed(goal, step.marks) then
             local action = kind == "accept" and "accept" or kind == "turnin" and "turnin" or nil
             local key = goal.quest .. ":" .. (action or "")
             if not seen[key] then

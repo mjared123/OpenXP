@@ -36,11 +36,15 @@ function Goals.Fields(kind)
     return kinds[kind] and kinds[kind].fields or {}
 end
 
+-- A line passed by hand on the card (#201), independent of automatic skips.
+function Goals.Passed(goal, marks)
+    return marks and marks.passed and marks.passed[goal]
+end
+
 function Goals.State(goal, marks)
     local def = kinds[goal[1]]
     if not def or not def.state then return "info" end
-    -- a line you passed by hand (right-click it on the card, GitHub #201)
-    if marks and marks.passed and marks.passed[goal] then return "skip" end
+    if Goals.Passed(goal, marks) then return "skip" end
     return def.state(goal, marks or {})
 end
 
