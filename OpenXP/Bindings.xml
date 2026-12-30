@@ -1,5 +1,5 @@
 <Bindings>
-    <Binding name="CLICK OpenXPItemButton:LeftButton" header="OPENXP"/>
-    <Binding name="CLICK OpenXPTargetButton:LeftButton"/>
-    <Binding name="CLICK OpenXPDeleteJunkButton:LeftButton"/>
+    <Binding name="CLICK OpenXPItemButton:LeftButton" category="BINDING_HEADER_OPENXP"/>
+    <Binding name="CLICK OpenXPTargetButton:LeftButton" category="BINDING_HEADER_OPENXP"/>
+    <Binding name="CLICK OpenXPDeleteJunkButton:LeftButton" category="BINDING_HEADER_OPENXP"/>
 </Bindings>
