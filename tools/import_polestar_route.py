@@ -791,12 +791,28 @@ def fix_other_start_class(out, faction, conv, guides):
         print("   %s %s (%s): +%d steps, %s for %s" % (faction, last["name"], last["only"], len(new), cg["id"],
                                                      "/".join(rs)))
 
+def fix_lava_spiders(out):
+    """Forever renamed the spider of Fiery Menace! (7724), NPC 5858, from Greater
+    to Searing Lava Spider. PoleStar has the old name, so the target key and
+    the list found nothing."""
+    n = 0
+    for g in out:
+        for st in g["steps"]:
+            for x in st["goals"]:
+                for k in ("text", "name"):
+                    if "Greater Lava Spider" in (x.get(k) or ""):
+                        x[k] = x[k].replace("Greater Lava Spider", "Searing Lava Spider")
+                        n += 1
+    if not n:
+        raise SystemExit("fix_lava_spiders: Searing Gorge step not found")
+
+
 ROUTE_FIXES = {"Horde": [fix_bloodsail, fix_snapjaw, fix_betrayed, fix_water_survey, fix_soothing_spices, fix_acolyte,
-                         fix_trollbane],
+                         fix_trollbane, fix_lava_spiders],
                "Alliance": [fix_fiora, fix_malin, fix_rest_relaxation, fix_apples, fix_thistle_bear, fix_james_hyal,
                             fix_yetis, fix_fly_ironforge, fix_snouts, fix_isosprings, fix_washed_ashore,
                             fix_soothing_spices, fix_thrashers, fix_daily_delivery, fix_tooga, fix_feralas_book,
-                            fix_rogue_boat]}
+                            fix_rogue_boat, fix_lava_spiders]}
 
 
 def render(faction, guides_out, commit):

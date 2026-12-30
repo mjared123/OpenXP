@@ -25,6 +25,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SRC = os.path.join(os.path.dirname(ROOT), "polestar-src", "forever-db")
 OUT = os.path.join(ROOT, "OpenXP", "Data", "QuestDB.lua")
 
+# NPCs Forever renamed that forever-db still has under their Classic name
+RENAMED_NPCS = {5858: "Searing Lava Spider"}  # was Greater Lava Spider (Fiery Menace!, 7724)
+
 
 def rows(src, table):
     with open(os.path.join(src, "data", table + ".jsonl"), encoding="utf-8") as f:
@@ -115,6 +118,8 @@ def main(argv):
     names = {}
     for kind in ("npc", "object", "item"):
         names[kind] = {r["id"]: r["name"] for r in rows(src, kind) if r["id"] in want[kind] and r.get("name")}
+
+    names["npc"].update({i: n for i, n in RENAMED_NPCS.items() if i in names["npc"]})
 
     frames = list(rows(src, "ui_map"))
 

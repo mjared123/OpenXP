@@ -26588,11 +26588,11 @@ OXP.AddGuides({
         { "target", name = "Zamael Lunthistle" },
       },
       {
-        { "text", text = "Greater Lava Spiders" },
+        { "text", text = "Searing Lava Spiders" },
         { "text", text = "The spiders roam the plateaus and lava pools south of |cOXP_FRIENDLY_Zamael Lunthistle|r, on the way to |cOXP_FRIENDLY_Velarok Windblade|r." },
         { "goto", x = 27.12, y = 37.34, zone = "1427" },
-        { "complete", obj = 1, quest = 7724, text = "Kill Greater Lava Spider: 20" },
-        { "mob", name = "Greater Lava Spider" },
+        { "complete", obj = 1, quest = 7724, text = "Kill Searing Lava Spider: 20" },
+        { "mob", name = "Searing Lava Spider" },
       },
       {
         { "text", text = "|cOXP_FRIENDLY_Velarok Windblade|r" },
