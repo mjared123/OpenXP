@@ -147,7 +147,8 @@ do
     local B = OXP.ActionButtons
     B.Refresh()
     local first = B.target:GetAttribute("macrotext")
-    t.ok(first:find("/tm [harm,nodead] !8; [help,nodead] 1", 1, true), "first row: skull for a mob, star for a person")
+    t.ok(first:find("/targetexact Scout Riell\n/tm [nodead]2\n/targetexact Gryan Stoutmantle\n/tm [nodead]1", 1, true),
+        "first row: a circle for the second person, a star for the first")
     local second = B.rows[2]:GetAttribute("macrotext")
     t.ok(second:find("/targetexact Scout Riell", 1, true) and second:find("/tm [nodead] 2", 1, true),
         "second person: a circle")

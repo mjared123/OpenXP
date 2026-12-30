@@ -132,13 +132,13 @@ do
     OXP.settings.raidMarkersPeople = false
     B.Refresh()
     local first = B.target:GetAttribute("macrotext") or ""
-    t.ok(first:find("/tm [harm,nodead] !8", 1, true) and not first:find("[help,nodead]", 1, true),
-        "first row: a mob's skull, no star for people")
+    t.ok(first:find("/targetexact Scout Riell", 1, true) and not first:find("/tm", 1, true),
+        "first row: looks for people, no star for them")
     local second = B.rows[2] and B.rows[2]:GetAttribute("macrotext") or ""
     t.ok(not second:find("/tm", 1, true), "a person's row: no marker")
     OXP.settings.raidMarkersPeople = true
     B.Refresh()
-    t.ok((B.target:GetAttribute("macrotext") or ""):find("[help,nodead] 1", 1, true), "setting on: the star is back")
+    t.ok((B.target:GetAttribute("macrotext") or ""):find("/tm [nodead]1", 1, true), "setting on: the star is back")
     t.eq(#game.errors, 0, "no Lua errors: " .. table.concat(game.errors, " | "))
 end
 
