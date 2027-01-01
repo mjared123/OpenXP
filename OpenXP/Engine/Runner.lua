@@ -146,6 +146,33 @@ local function notForYou(goal, other)
     return DB and DB.ForYou and not DB.ForYou(goal.quest) or false
 end
 
+-- A quest only the other faction can take (GitHub #230 #244): Skyborne are
+-- both Alliance and Horde, so a "Skyborne Druid" step matches either side's
+-- class quest, and an Alliance druid was sent to Turak Runetotem in Thunder
+-- Bluff. For a Skyborne those goals are left out, and a step that was only
+-- such quests too.
+local SIDE_RACES = { Alliance = { 1, 3, 4, 7, 33 }, Horde = { 2, 5, 6, 8, 34 } }
+local function otherSide(goal)
+    if not (goal.quest and RACE_QUEST_GOALS[goal[1]]) then return false end
+    if not (OXP.Player and OXP.Player.race == "Skyborne") then return false end
+    local mine = SIDE_RACES[OXP.Player.faction]
+    local DB = OXP.QuestDB
+    local info = mine and DB and DB.Info and DB.Info(goal.quest)
+    local q = info and info.q
+    if not q then return false end
+    if q.side == 1 or q.side == 2 then
+        return q.side ~= (OXP.Player.faction == "Alliance" and 1 or 2)
+    end
+    local races = q.requiredRaceIds
+    if type(races) ~= "table" or #races == 0 then return false end
+    for _, r in ipairs(races) do
+        for _, m in ipairs(mine) do
+            if r == m then return false end
+        end
+    end
+    return true
+end
+
 local function buildSteps(guide, save)
     local steps = {}
     local passedLines = save and save.passedLines or {}
@@ -153,14 +180,21 @@ local function buildSteps(guide, save)
     local dungeon = guide.group == "OpenXP Dungeons"
     other = other or dungeon
     for index, data in ipairs(guide.steps) do
-        if Filters.Matches(data.only) then
+        local quests, theirs = 0, 0
+        for _, goal in ipairs(data) do
+            if goal.quest and RACE_QUEST_GOALS[goal[1]] and Filters.Matches(goal.only) then
+                quests = quests + 1
+                if otherSide(goal) then theirs = theirs + 1 end
+            end
+        end
+        if Filters.Matches(data.only) and not (quests > 0 and theirs == quests) then
             local goals, passed = {}, nil
             for n, goal in ipairs(data) do
                 if passedLines[index .. ":" .. n] then
                     passed = passed or {}
                     passed[goal] = true
                 end
-                if Filters.Matches(goal.only) and not notForYou(goal, other) then
+                if Filters.Matches(goal.only) and not notForYou(goal, other) and not otherSide(goal) then
                     -- a dungeon guide picks up quests whose earlier parts it
                     -- doesn't send you to: only once you've done those
                     -- (GitHub #179 #177)

@@ -12,8 +12,13 @@ local BLUE = "|cFF5AB8FF"
 -- Newest first.
 Welcome.CHANGELOG = {
     {
-        version = "2.1.4", date = "2026-12",
+        version = "2.1.4", date = "2027-01",
         changes = {
+            "Skyborne: class quests of the other faction no longer show up. An Alliance druid isn't sent to Turak Runetotem in Thunder Bluff after Lessons Anew, and Zephras Isle no longer lists the other side's class quests.",
+            "Zephras Isle warriors: once Seena Skybreaker has taught you Defensive Stance, the guide no longer sends you off the island to Razor Hill, Brill or Stormwind for the other stance quests.",
+            "Horde Azshara: Forever's new Betrayed chain. Betrayed now starts with Ag'tor Bloodfist in Valormok (Belgrom Rockmaul doesn't offer it any more), then Seals of the Sin'dorei, An Explosive Gambit and Revenge Exacted.",
+            "Forsaken paladins in Tirisfal Glades: Deathknell comes first. Continue Your Training is handed in on the first visit to Brill, A Second Home at level 8, and the Bandarion Keep lessons after that.",
+            "Eastern Plaguelands: the arrow goes to Pamela Redpath in Darrowshire instead of the Hinterlands border. Stormwind waypoints for Jennea Cannon, Gakin the Darkbinder, Demisette Cloyce and Sheldras Moontree are in the right place too.",
             "Boats: the Southshore dock is the pier south of town, not the middle of town, and the Stormwind Harbor dock is on the harbor pier, so the arrow and travel plan take you to the boat.",
             "A quest passed on a guess and taken later: when the guide reaches its turn-in and you haven't done it, it goes back to the step with its objectives, then straight back to the turn-ins.",
         },

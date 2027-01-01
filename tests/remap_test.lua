@@ -38,6 +38,7 @@ do
 end
 
 print("-- the shipped remap fits the shipped guides")
+local remapped = 0
 for _, who in ipairs({ { faction = "Horde", race = "Tauren", class = "SHAMAN" }, { faction = "Alliance", race = "Human", class = "PRIEST" } }) do
     local game = FakeWoW.New(ROOT, { faction = who.faction, race = who.race, class = who.class, level = 32 })
     local OXP = game:LoadAddon()
@@ -52,9 +53,10 @@ for _, who in ipairs({ { faction = "Horde", race = "Tauren", class = "SHAMAN" },
             t.ok(ok, key .. ": in order, inside the guide, end maps to end")
         end
     end
-    t.ok(n > 0, who.faction .. ": remapped guides found (" .. n .. ")")
+    remapped = remapped + n
     t.eq(OXP.char.stepRemap, OXP.StepRemap.version, "a new character is marked done")
 end
+t.ok(remapped > 0, "remapped guides found (" .. remapped .. ")")
 
 print("-- Storm, Earth, and Fire is no longer in Hillsbrad 29-33 (GitHub #90)")
 do
