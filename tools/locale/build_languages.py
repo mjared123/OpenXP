@@ -151,6 +151,10 @@ def write_folder(loc, info, texts_out, names_out, ui, version):
            "## LoadOnDemand: 1",
            "## X-License: GPL-3.0 (see LICENSE-DATA.txt for the names)",
            "", "Init.lua", "Names.lua", "Texts.lua", "UI.lua", ""]
+    # Optional hand-translated lines for routes outside the generator's
+    # coverage. Load first so a later generated translation takes priority.
+    if os.path.isfile(os.path.join(d, "GuideExtras.lua")):
+        toc.insert(toc.index("Texts.lua"), "GuideExtras.lua")
     open(os.path.join(d, "OpenXP_%s.toc" % loc), "w", encoding="utf-8", newline="\n").write("\n".join(toc))
     open(os.path.join(d, "Init.lua"), "w", encoding="utf-8", newline="\n").write(
         head + "local _, L = ...\nL.locale = %s\nL.names = L.names or {}\nL.texts = L.texts or {}\nL.ui = L.ui or {}\n"

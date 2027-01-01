@@ -8,5 +8,6 @@
 
 Init.lua
 Names.lua
+GuideExtras.lua
 Texts.lua
 UI.lua
