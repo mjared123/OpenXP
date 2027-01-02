@@ -4,6 +4,10 @@ OpenXP (this folder) is licensed under the GNU General Public License,
 version 3; see LICENSE. These parts come from elsewhere and keep their own
 licences and credits.
 
+The sources of the raid, attunement, profession, gearing and gold guides
+(made by SoupEngine) are listed with their licences and credits in
+`CREDITS-GUIDES.md`, next to this file, and in game under Settings > Credits.
+
 ## PoleStar guides (levels 1-60)
 
 `Guides/Leveling/Alliance/PoleStar-01-60.lua` and

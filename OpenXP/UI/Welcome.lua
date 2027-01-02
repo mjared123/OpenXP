@@ -12,6 +12,16 @@ local BLUE = "|cFF5AB8FF"
 -- Newest first.
 Welcome.CHANGELOG = {
     {
+        version = "2.2.0", date = "2027-01",
+        changes = {
+            "Ready for new kinds of guides: raids, attunements, professions, gearing and gold farming. They get their own tabs in Pick a guide (Raids, Attunements, Professions, Gearing, Gold) once they're added.",
+            "New kinds of lines: kill a boss (remembered until the raid lockout ends), reach a profession skill level, learn a spell or recipe, reach a reputation standing, own a piece of gear (worn, in your bags or in your bank, shown as icons), and lines you tick yourself.",
+            "Profession guides: \"1-300 Tailoring\" is skill, not levels. A step to gather materials is skipped once your skill is already past it.",
+            "Lines not confirmed on WoW Forever yet are shown in a quieter colour. Gold farming guides go round in a loop and show about how much gold an hour they give from vendor sales.",
+            "Settings > Credits lists the sources these guides are built from, with their licences. /oxp apicheck lists any game function they need that your client lacks.",
+        },
+    },
+    {
         version = "2.1.4", date = "2027-01",
         changes = {
             "Skyborne: class quests of the other faction no longer show up. An Alliance druid isn't sent to Turak Runetotem in Thunder Bluff after Lessons Anew, and Zephras Isle no longer lists the other side's class quests.",

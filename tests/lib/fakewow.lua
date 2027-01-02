@@ -62,6 +62,7 @@ function FakeWoW.New(root, opts, saved)
         cvars = { questPOI = (not opts.noQuestPOI) and "1" },
         shift = false, ctrl = false, -- modifier keys held (IsShiftKeyDown, IsControlKeyDown)
         mapInfo = {},      -- [uiMapID] = { mapType = Enum.UIMapType } for C_Map.GetMapInfo
+        bank = {}, worn = {}, skillLines = {}, spells = {}, spellNames = {}, factions = {}, saved = {},
     }, Game)
     game:InstallGlobals()
     saved = saved or {}
@@ -409,7 +410,58 @@ function Game:InstallGlobals()
         GetMapInfo = function(id) return game.mapInfo[id] end,
     }
     GetBindLocation = function() return game.bind end
-    GetItemCount = function(id) return game.items[id] or 0 end
+    -- (with includeBank, the bank too: game.bank)
+    GetItemCount = function(id, bank) return (game.items[id] or 0) + (bank and game.bank[id] or 0) end
+    IsEquippedItem = function(id) return game.worn[id] == true end
+
+    -- Skills, spells, reputation, raid lockouts and the combat log, for the
+    -- raid, profession, gearing and gold guides (Engine/Progress.lua).
+    --   game.skillLines = { { "Professions", true, true }, { "Tailoring", false, false, 37 } }
+    --     (name, isHeader, isExpanded, rank): a collapsed heading hides the lines after it
+    --   game.spellNames[id] = "name" (GetSpellInfo), game.spells[id] = true (IsSpellKnown)
+    --   game.factions[id] = standing, game.saved = { { name=, reset=, id=, bosses = { {name, killed} } } }
+    --   game.instance = { name=, type = "raid", id = 409 }, game.clock = time()
+    local function visibleSkills()
+        local out, hidden = {}, false
+        for _, l in ipairs(game.skillLines) do
+            if l[2] then
+                out[#out + 1] = l
+                hidden = not l[3]
+            elseif not hidden then
+                out[#out + 1] = l
+            end
+        end
+        return out
+    end
+    GetNumSkillLines = function() return #visibleSkills() end
+    GetSkillLineInfo = function(i)
+        local l = visibleSkills()[i]
+        if l then return l[1], l[2] or false, l[3] or false, l[4] or 0, 0, 0, l[5] == nil and 300 or l[5] or nil end
+    end
+    GetSpellInfo = function(id) return game.spellNames[id] end
+    IsSpellKnown = function(id) return game.spells[id] == true end
+    IsPlayerSpell = function(id) return game.spells[id] == true end
+    GetFactionInfoByID = function(id)
+        local s = game.factions[id]
+        if s then return "Faction " .. id, "", s end
+    end
+    GetInstanceInfo = function()
+        local i = game.instance
+        if not i then return game.zone, "none", 0, "", 5, 0, false, 0 end
+        return i.name, i.type or "raid", 9, "", i.size or 40, 0, false, i.id
+    end
+    GetNumSavedInstances = function() return #game.saved end
+    GetSavedInstanceInfo = function(n)
+        local s = game.saved[n]
+        if s then return s.name, n, s.reset, 9, true, false, 0, true, 40, "", #(s.bosses or {}), 0, false, s.id end
+    end
+    GetSavedInstanceEncounterInfo = function(n, e)
+        local b = game.saved[n] and game.saved[n].bosses and game.saved[n].bosses[e]
+        if b then return b[1], 0, b[2] end
+    end
+    RequestRaidInfo = function() game.raidInfoRequested = (game.raidInfoRequested or 0) + 1 end
+    CombatLogGetCurrentEventInfo = function() return unpack(game.combatEvent or {}) end
+    time = function(...) if select("#", ...) == 0 and game.clock then return game.clock end return os.time(...) end
     NumTaxiNodes = function() return #game.taxi end
     TaxiNodeName = function(i) return game.taxi[i] and game.taxi[i].name end
     TaxiNodeGetType = function(i) return game.taxi[i] and game.taxi[i].type or "NONE" end
@@ -617,6 +669,33 @@ end
 ------------------------------------------------------------------------
 -- Things the player does
 ------------------------------------------------------------------------
+
+--- The character's skill at `rank` (added under a "Professions" heading),
+--- with maximum `max` (default 300; false: the game gives none).
+function Game:SetSkill(name, rank, max)
+    if max == nil then max = 300 end
+    for _, l in ipairs(self.skillLines) do
+        if l[1] == name and not l[2] then
+            l[4] = rank
+            l[5] = max
+            self:Fire("SKILL_LINES_CHANGED")
+            self:Flush()
+            return
+        end
+    end
+    if not self.skillLines[1] then self.skillLines[1] = { "Professions", true, true } end
+    self.skillLines[#self.skillLines + 1] = { name, false, false, rank, max }
+    self:Fire("SKILL_LINES_CHANGED")
+    self:Flush()
+end
+
+--- A unit died, as the combat log says it.
+function Game:UnitDied(npc)
+    self.combatEvent = { 0, "UNIT_DIED", false, "", "", 0, 0, "Creature-0-1-1-1-" .. npc .. "-0000000001" }
+    self:Fire("COMBAT_LOG_EVENT_UNFILTERED")
+    self.combatEvent = nil
+    self:Flush()
+end
 
 function Game:Accept(id, objectives)
     if self.findQuest(id) then return end

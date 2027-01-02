@@ -294,7 +294,26 @@ end
 ---------------------------------------------------------------------------
 
 local BLOCKING = { accept = true, turnin = true, complete = true, collect = true, xp = true, zone = true, fp = true, home = true,
-                   finish = true, reach = true, train = true, fly = true }
+                   finish = true, reach = true, train = true, fly = true,
+                   boss = true, skill = true, learn = true, rep = true, gear = true, confirm = true }
+
+local GEAR_SLOT_NAMES = { HEAD = "Head", NECK = "Neck", SHOULDER = "Shoulder", BACK = "Back", CHEST = "Chest",
+    WRIST = "Wrist", HANDS = "Hands", WAIST = "Waist", LEGS = "Legs", FEET = "Feet", FINGER = "Finger",
+    TRINKET = "Trinket", MAINHAND = "Main Hand", OFFHAND = "Off Hand", TWOHAND = "Two-Hand", RANGED = "Ranged",
+    RELIC = "Relic" }
+
+-- Standing names for "rep" lines with no text of their own
+local STANDINGS = { [4] = "Neutral", [5] = "Friendly", [6] = "Honored", [7] = "Revered", [8] = "Exalted" }
+
+-- A line the guide marks `unconfirmed` (not checked on Forever yet) ends in
+-- " (unconfirmed)" once, however its text came.
+local UNCONFIRMED = "(unconfirmed)"
+function Card.Unconfirmed(text, g)
+    if not (g and g.unconfirmed and text) then return text end
+    local plain = Text.Strip(text)
+    if plain:find(UNCONFIRMED, 1, true) or plain:find(L(UNCONFIRMED), 1, true) then return text end
+    return text .. " " .. L(UNCONFIRMED)
+end
 
 --- The badge kind for a step.
 function Card.StepKind(step)
@@ -303,6 +322,7 @@ function Card.StepKind(step)
         has[g[1]] = true
         if g.text then words = words .. " " .. Text.Strip(g.text):lower() end
     end
+    if has.boss then return "kill" end
     if has.accept then return "accept" end
     if has.turnin then return "turnin" end
     if has.complete or has.collect or has.mob then
@@ -397,8 +417,29 @@ function Card.GoalText(g, step)
         return text
     elseif kind == "fly" then
         return g.text or fmt(L("Fly to %s"), g.name)
+    elseif kind == "boss" then
+        return g.text or fmt(L("Kill %s"), g.name)
+    elseif kind == "skill" then
+        local text = g.text or fmt("%s %d", g.skill, g.level)
+        -- the rank now, as a bar ("Tailoring 50 · 37/50")
+        local rank = OXP.Progress.SkillRank(g.skill)
+        if rank and rank < g.level then return fmt("%s · %d/%d", text, rank, g.level) end
+        return text
+    elseif kind == "learn" then
+        return g.text or fmt(L("Learn %s"), g.name)
+    elseif kind == "rep" then
+        return g.text or fmt(L("%s with faction %d"), L(STANDINGS[g.standing] or tostring(g.standing)), g.faction)
+    elseif kind == "gear" then
+        return g.text or L(GEAR_SLOT_NAMES[g.slot] or tostring(g.slot))
+    elseif kind == "confirm" then
+        return g.text
     end
     return g.text
+end
+
+--- A gold guide's income, for the card (nil when it has none).
+function Card.IncomeText(guide)
+    return OXP.GuidePicker and OXP.GuidePicker.IncomeText(guide) or nil
 end
 
 --- The step's title (its first text) and checklist lines.
@@ -414,18 +455,27 @@ function Card.StepContent(step)
                 local key = g[1] .. ":" .. tostring(g.quest or "") .. ":" .. tostring(g.obj or "")
                 if text and not (g.quest and seen[key]) then
                     seen[key] = true
-                    lines[#lines + 1] = { text = Text.Format(text), done = state == "done", goal = g }
+                    lines[#lines + 1] = { text = Text.Format(Card.Unconfirmed(text, g)), done = state == "done", goal = g,
+                                          unconfirmed = g.unconfirmed and true or nil }
                 end
             end
         elseif kind == "text" or ((kind == "goto" or kind == "item") and g.text) then
+            local text = Text.Format(Card.Unconfirmed(g.text, g))
+            if g.unconfirmed then text = "|cFF9EA3B3" .. text .. "|r" end
             if not title then
-                title = Text.Format(g.text)
+                title = text
             else
-                lines[#lines + 1] = { text = Text.Format(g.text), plain = true }
+                lines[#lines + 1] = { text = text, plain = true, unconfirmed = g.unconfirmed and true or nil }
             end
         end
     end
-    if not title and lines[1] then
+    -- a box to tick or gear icons must stay a line (with its box or icons),
+    -- so such a step gets a title of its own
+    local first = lines[1] and lines[1].goal
+    if not title and first and (first[1] == "confirm" or first[1] == "gear") then
+        title = first[1] == "gear" and fmt(L("Gear: %s"), L(GEAR_SLOT_NAMES[first.slot] or tostring(first.slot)))
+            or L("Tick the box once it's done")
+    elseif not title and lines[1] then
         title = lines[1].text
         table.remove(lines, 1)
     end
@@ -791,12 +841,28 @@ local function NewLine(block)
             Engine.PassGoal(self.pos, self.goal)
             return
         end
+        -- a line to tick yourself ("confirm"): a click ticks or unticks it
+        if button == "LeftButton" and self.goal and self.goal[1] == "confirm" and self.pos and not Card.dragged then
+            Engine.Confirm(self.pos, self.goal, self.done)
+            return
+        end
         f:GetScript("OnMouseUp")(f, button)
     end)
     line:SetScript("OnEnter", function(self)
-        if not self.goal or self.done or not GameTooltip then return end
+        if not GameTooltip then return end
+        local confirm = self.goal and self.goal[1] == "confirm"
+        if not self.unconfirmed and (not self.goal or (self.done and not confirm)) then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
-        GameTooltip:SetText(L("Shift-right-click: mark this line as done"), 1, 1, 1)
+        if confirm then
+            GameTooltip:SetText(self.done and L("Click to untick this line") or L("Click to tick this line"), 1, 1, 1)
+        elseif self.goal and not self.done then
+            GameTooltip:SetText(L("Shift-right-click: mark this line as done"), 1, 1, 1)
+        else
+            GameTooltip:SetText(L("Not confirmed on Forever yet."), 1, 1, 1)
+        end
+        if self.unconfirmed and (confirm or (self.goal and not self.done)) then
+            GameTooltip:AddLine(L("Not confirmed on Forever yet."), 0.62, 0.64, 0.70)
+        end
         GameTooltip:Show()
     end)
     line:SetScript("OnLeave", function(self)
@@ -804,6 +870,72 @@ local function NewLine(block)
     end)
     return line
 end
+
+-- A gear line's items as icons, best first, with their tooltips; the one
+-- the character owns gets a green border. Returns the height it adds.
+local GEAR_ICON = 20
+function Card.LayoutGearIcons(line, goal)
+    local items = goal and goal[1] == "gear" and goal.items or nil
+    line.icons = line.icons or {}
+    local owned = items and OXP.Progress.OwnedOf(items)
+    for i = 1, math.max(items and #items or 0, #line.icons) do
+        local id = items and items[i]
+        local b = line.icons[i]
+        if id and i <= 8 then
+            if not b then
+                b = CreateFrame("Button", nil, line)
+                b:SetSize(GEAR_ICON, GEAR_ICON)
+                b.tex = b:CreateTexture(nil, "ARTWORK")
+                b.tex:SetAllPoints()
+                b.border = b:CreateTexture(nil, "OVERLAY")
+                b.border:SetPoint("TOPLEFT", -2, 2)
+                b.border:SetPoint("BOTTOMRIGHT", 2, -2)
+                b.border:SetColorTexture(0.24, 0.73, 0.48, 0.9)
+                b.border:SetDrawLayer("BACKGROUND")
+                b:SetScript("OnEnter", function(self)
+                    if not (GameTooltip and self.item) then return end
+                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                    if GameTooltip.SetItemByID then
+                        GameTooltip:SetItemByID(self.item)
+                    else
+                        GameTooltip:SetHyperlink("item:" .. self.item)
+                    end
+                    if self.owned then GameTooltip:AddLine(L("You have this one"), 0.24, 0.73, 0.48) end
+                    GameTooltip:Show()
+                end)
+                b:SetScript("OnLeave", function(self)
+                    if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+                end)
+                line.icons[i] = b
+            end
+            b.item, b.owned = id, id == owned
+            local icon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id))
+                or (GetItemIcon and GetItemIcon(id))
+            if not icon then
+                Card.missingIcons = true
+                if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+            end
+            b.tex:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+            b.border:SetShown(b.owned)
+            b:SetAlpha((owned and not b.owned) and 0.55 or 1)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", line.text, "BOTTOMLEFT", (i - 1) * (GEAR_ICON + 6), -6)
+            b:Show()
+        elseif b then
+            b:Hide()
+            b.item = nil
+        end
+    end
+    return (items and #items > 0) and (GEAR_ICON + 8) or 0
+end
+
+-- an item's icon came in: draw the gear icons again
+OXP.On("GET_ITEM_INFO_RECEIVED", function()
+    if Card.missingIcons then
+        Card.missingIcons = nil
+        OXP.Soon("CARD_GEAR_ICONS", function() if Card.Refresh then Card.Refresh(true) end end)
+    end
+end)
 
 local function GetBlock(i)
     local b = blocks[i]
@@ -1043,6 +1175,8 @@ local function LayoutBlock(b, step, pos, first)
         local travel = plan and real and real.pos == pos and OXP.Travel.Lines()
         local hearth = OXP.Timers and OXP.Timers.HearthLine(step)
         if hearth then lines[#lines + 1] = { text = hearth, plain = true } end
+        local income = Card.IncomeText(Engine.GetGuide())
+        if income then lines[#lines + 1] = { text = "|cFFF2C35C" .. income:gsub("\n", "|r\n|cFF9EA3B3") .. "|r", plain = true } end
         if travel and #travel > 0 then
             lines[#lines + 1] = { text = "|cFFB36BFF" .. L("Getting there:") .. "|r", plain = true }
             for k, t in ipairs(travel) do
@@ -1062,6 +1196,7 @@ local function LayoutBlock(b, step, pos, first)
             line = line or NewLine(b)
             b.lines[i] = line
             line.goal, line.pos, line.done = (not step.detour) and data.goal or nil, pos, data.done
+            line.unconfirmed = data.unconfirmed
             line:ClearAllPoints()
             line:SetPoint("TOPLEFT", b.title, "TOPLEFT", 0, -(y - 11))
             line:SetPoint("RIGHT", b, "RIGHT", -PAD, 0)
@@ -1078,7 +1213,11 @@ local function LayoutBlock(b, step, pos, first)
             else
                 line.mark:Show()
                 line.text:SetPoint("TOPLEFT", line.mark, "TOPRIGHT", 7, 1)
-                if data.done then
+                if data.goal and data.goal[1] == "confirm" then
+                    -- a box to tick
+                    line.mark:SetTexture(data.done and "Interface\\Buttons\\UI-CheckBox-Check" or "Interface\\Buttons\\UI-CheckBox-Up")
+                    line.mark:SetVertexColor(1, 1, 1, 1)
+                elseif data.done then
                     line.mark:SetTexture(TEX .. "check")
                     Tint(line.mark, C.green)
                 else
@@ -1087,7 +1226,8 @@ local function LayoutBlock(b, step, pos, first)
                 end
             end
             line.text:SetText(data.text)
-            Style.TextColor(line.text, data.done and C.faint or C.text)
+            -- not confirmed on Forever yet: a quieter colour (tooltip says so)
+            Style.TextColor(line.text, (data.done or data.unconfirmed) and C.faint or C.text)
             line:SetAlpha(data.done and 0.7 or 1)
             local h = line.text:GetStringHeight()
             if have and need and need > 1 and not data.done then
@@ -1109,6 +1249,7 @@ local function LayoutBlock(b, step, pos, first)
                 line.bar:Hide()
                 line.count:Hide()
             end
+            h = h + Card.LayoutGearIcons(line, data.goal)
             line:SetHeight(h + 2)
             line:Show()
             y = y + h + 7
@@ -1449,7 +1590,13 @@ local function LayoutHeader(guide, current, total, detourStep, detourIndex)
     SetFont(header.step, -2)
     -- the name has the whole top row (cut with "..." only past the card's edge)
     header.zone:SetText(zone:upper())
-    header.range:SetText(range ~= "" and fmt(L("Levels %s"), range) or "")
+    -- a profession guide's numbers are skill ("1-300 Tailoring"); a loop says its round
+    local label = guide and guide.type == "profession" and L("Skill %s") or L("Levels %s")
+    local rangeText = range ~= "" and fmt(label, range) or ""
+    if guide and guide.loop and Engine.Rounds() > 0 then
+        rangeText = (rangeText ~= "" and (rangeText .. "  ·  ") or "") .. fmt(L("Round %d"), Engine.Rounds() + 1)
+    end
+    header.range:SetText(rangeText)
     header.range:SetShown(true)
     header.step:SetText(fmt(L("Step %d / %d"), current, total))
     local frac = total > 0 and current / total or 0

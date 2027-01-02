@@ -221,7 +221,77 @@ end
 
 local function Range(g)
     if g.minLevel and g.maxLevel then return fmt("%d–%d", g.minLevel, g.maxLevel) end
+    -- a profession guide: skill ("1-300 Tailoring"), shown dim, never a level
+    if g.minSkill and g.maxSkill then return fmt("%d–%d", g.minSkill, g.maxSkill) end
     return ""
+end
+
+--- The levels line of a guide's page: "Levels 21 to 22", or "Skill 1-300"
+--- for a profession guide.
+function Picker.LevelText(g)
+    if g.minSkill then return fmt(L("Skill %d-%d"), g.minSkill, g.maxSkill or g.minSkill) end
+    return g.minLevel and fmt(L("Levels %d to %d"), g.minLevel, g.maxLevel or g.minLevel) or ""
+end
+
+--- Copper an hour as "12g" or "45s".
+function Picker.Money(copper)
+    copper = math.floor(tonumber(copper) or 0)
+    if copper >= 10000 then return fmt("%dg", math.floor(copper / 10000 + 0.5)) end
+    if copper >= 100 then return fmt("%ds", math.floor(copper / 100 + 0.5)) end
+    return fmt("%dc", copper)
+end
+
+--- A gold guide's income lines (nil when it has none). Only a vendor value
+--- is ever shown as money, never an auction price.
+function Picker.IncomeText(g)
+    local inc = g and g.income
+    if type(inc) ~= "table" then return nil end
+    local lines = {}
+    if tonumber(inc.vendor) and inc.vendor > 0 then
+        lines[#lines + 1] = fmt(L("Income: about %s an hour (vendor value only)"), Picker.Money(inc.vendor))
+    end
+    if inc.auction then lines[#lines + 1] = L("May also give goods worth listing at the auction house") end
+    return #lines > 0 and table.concat(lines, "\n") or nil
+end
+
+-- the names of a guide's sources (its `credits`), those the table knows
+local function SourceNames(g)
+    local out = {}
+    for _, id in ipairs(type(g.credits) == "table" and g.credits or {}) do
+        local c = OXP.Credits and OXP.Credits.Get(id)
+        if c then out[#out + 1] = c.name .. (c.licence and (" (" .. c.licence .. ")") or "") end
+    end
+    return out
+end
+
+local RELEASE = { open = "Open on Forever", announced = "Announced, not open yet", unknown = "Not known to be open yet" }
+local ORDER = { recorded = "Order from players' recorded play", matt = "Order picked by Matt",
+                vote = "Order from a vote", scores = "Our estimate (from item scores)" }
+
+--- What a raid, attunement, profession, gearing or gold guide's page says
+--- about it (one line each): checked on, unconfirmed lines, raid size and
+--- release, gearing order, income, sources. "" for other guides.
+function Picker.GuideInfo(g)
+    if not (g and OXP.Registry.IsTyped(g)) then return "" end
+    local lines = {}
+    local function add(s) if s and s ~= "" then lines[#lines + 1] = s end end
+    if g.type == "raid" and tonumber(g.size) then add(fmt(L("%d players"), g.size)) end
+    if (g.type == "raid" or g.type == "attunement") and g.release and RELEASE[g.release] then add(L(RELEASE[g.release])) end
+    if g.type == "gearing" then
+        add(table.concat({ g.spec and L(tostring(g.spec)) or nil, g.class and L(tostring(g.class)) or nil }, " "))
+        if g.order and ORDER[g.order] then add(L(ORDER[g.order])) end
+    end
+    if g.asOf then add(fmt(L("Checked on %s"), tostring(g.asOf))) end
+    local n = tonumber(g.unconfirmed) or 0
+    if n > 0 then
+        add("|cFF9EA3B3" .. (n == 1 and L("1 line not confirmed on Forever yet")
+            or fmt(L("%d lines not confirmed on Forever yet"), n)) .. "|r")
+    end
+    add(Picker.IncomeText(g))
+    if g.loop then add(L("A loop: it starts over at step 1 after the last step")) end
+    local src = SourceNames(g)
+    if #src > 0 then add(L("Sources: ") .. table.concat(src, ", ")) end
+    return table.concat(lines, "\n")
 end
 
 -- "OpenXP Leveling (Alliance)" -> "OpenXP Leveling"
@@ -239,15 +309,23 @@ end
 -- Tabs: one per kind of guide (Leveling, Dungeons, ...), sections inside
 ---------------------------------------------------------------------------
 
--- "OpenXP Leveling (Alliance)" -> "Leveling"; "SoupEngine Test (Horde)" -> "SoupEngine Test"
+-- "OpenXP Leveling (Alliance)" -> "Leveling"; "SoupEngine Test (Horde)" -> "SoupEngine Test";
+-- SoupEngine's raid, attunement, profession, gearing and gold groups -> "Raids", ...
+local TYPE_TABS = {
+    ["SoupEngine Raids"] = "Raids", ["SoupEngine Attunements"] = "Attunements",
+    ["SoupEngine Professions"] = "Professions", ["SoupEngine Gearing"] = "Gearing", ["SoupEngine Gold"] = "Gold",
+}
 local function TabLabel(group)
     local name = GroupTitle(group)
+    if TYPE_TABS[name] then return L(TYPE_TABS[name]) end
     return (name:gsub("^OpenXP%s+", ""))
 end
 
 -- a section heading inside a tab: "OpenXP 1-20" -> "LEVELS 1-20"
 local function SectionOf(g)
     if OXP.Registry.OtherStart(g) then return L("Other races' starting zones") end
+    -- gearing guides: one section per spec
+    if g.type == "gearing" and g.spec then return L(tostring(g.spec)) end
     local sub = g.subgroup and tostring(g.subgroup)
     local range = sub and sub:match("^OpenXP%s+(%d+%s*%-%s*%d+)$")
     if range then return fmt(L("Levels %s"), range) end
@@ -272,6 +350,23 @@ function Picker.Tabs()
     for _, g in ipairs(OXP.Registry.All()) do
         local tab = OXP.Registry.OtherStart(g) and index[TabLabel(g.group)]
         if tab then tab.guides[#tab.guides + 1] = g end
+    end
+    -- gearing: each spec's guides together (in load order, specs in the
+    -- order they first come)
+    for _, tab in ipairs(out) do
+        local first, pos = {}, {}
+        for i, g in ipairs(tab.guides) do
+            pos[g] = i
+            if g.type == "gearing" and g.spec and not first[g.spec] then first[g.spec] = i end
+        end
+        if next(first) then
+            table.sort(tab.guides, function(a, b)
+                local ka = a.type == "gearing" and a.spec and first[a.spec] or pos[a]
+                local kb = b.type == "gearing" and b.spec and first[b.spec] or pos[b]
+                if ka ~= kb then return ka < kb end
+                return pos[a] < pos[b]
+            end)
+        end
     end
     return out
 end
@@ -445,7 +540,8 @@ function Picker.FillDetails()
     local current = g == OXP.Engine.GetGuide()
     d.group:SetText(GroupTitle(g.group):upper())
     d.zone:SetText(Zone(g))
-    d.levels:SetText(g.minLevel and fmt(L("Levels %d to %d"), g.minLevel, g.maxLevel or g.minLevel) or "")
+    d.levels:SetText(Picker.LevelText(g))
+    d.info:SetText(Picker.GuideInfo(g))
     local pct, done, total = Percent(g)
     local steps = #(g.steps or {})
     d.steps:SetText(fmt(L("%d steps"), total > 0 and total or steps))
@@ -535,8 +631,15 @@ local function BuildDetails(parent)
     d.progressText = Style.Text(d, 11, C.dim)
     d.progressText:SetPoint("TOPLEFT", d.progressBg, "BOTTOMLEFT", 0, -6)
 
+    -- raid, attunement, profession, gearing and gold guides: checked on,
+    -- unconfirmed lines, income, sources (Picker.GuideInfo)
+    d.info = Style.Text(d, 12, C.dim)
+    d.info:SetPoint("TOPLEFT", d.progressText, "BOTTOMLEFT", 0, -14)
+    d.info:SetPoint("RIGHT", d, "RIGHT", -pad, 0)
+    d.info:SetWordWrap(true)
+    d.info:SetSpacing(4)
     local firstHead = Style.Text(d, 11, C.faint)
-    firstHead:SetPoint("TOPLEFT", d.progressText, "BOTTOMLEFT", 0, -22)
+    firstHead:SetPoint("TOPLEFT", d.info, "BOTTOMLEFT", 0, -14)
     firstHead:SetText(L("IT STARTS WITH"))
     d.first = Style.Text(d, 12, C.text)
     d.first:SetPoint("TOPLEFT", firstHead, "BOTTOMLEFT", 0, -8)
@@ -571,43 +674,111 @@ function Picker.SelectTab(key)
     end
 end
 
+-- The tab strip fits the window whatever the count (Leveling, Dungeons,
+-- Zones, Raids, Attunements, Professions, Gearing, Gold ...) and the
+-- language: narrower padding first, then a smaller font, then the labels
+-- share the width and are cut (the full name in the tooltip).
+local TAB_FITS = { { pad = 34, font = 13, count = 11 }, { pad = 24, font = 13, count = 11 },
+                   { pad = 18, font = 12, count = 10 }, { pad = 14, font = 11, count = 10 } }
+
+local function TabButton(i)
+    local b = tabButtons[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, win.tabs)
+    b:SetHeight(TAB_H)
+    b.label = Style.Text(b, 13, C.dim)
+    b.label:SetPoint("CENTER", 0, 1)
+    b.label:SetWordWrap(false)
+    b.count = Style.Text(b, 11, C.faint)
+    b.count:SetPoint("LEFT", b.label, "RIGHT", 6, 0)
+    b.line = b:CreateTexture(nil, "OVERLAY")
+    b.line:SetPoint("BOTTOMLEFT", 6, 0)
+    b.line:SetPoint("BOTTOMRIGHT", -6, 0)
+    b.line:SetHeight(2)
+    Style.Fill(b.line, C.blue)
+    b:SetScript("OnClick", function(self) Picker.SelectTab(self.key) end)
+    b:SetScript("OnEnter", function(self)
+        if self.key ~= Picker.tab then Style.TextColor(self.label, C.text) end
+        if self.cut and GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(self.full or "", 1, 1, 1)
+            GameTooltip:Show()
+        end
+    end)
+    b:SetScript("OnLeave", function(self)
+        if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+        Picker.PaintTabs()
+    end)
+    tabButtons[i] = b
+    return b
+end
+
+--- Lay the tabs out in `avail` pixels: { { width, labelWidth, cut }, ... }
+--- and the fit used. `measure(i, fontSize)` gives label i's and its
+--- count's width at that size.
+function Picker.FitTabs(n, avail, measure)
+    local gap = 2
+    for k, fit in ipairs(TAB_FITS) do
+        local widths, total = {}, 0
+        for i = 1, n do
+            local lw, cw = measure(i, fit.font, fit.count)
+            widths[i] = { width = lw + cw + fit.pad, label = lw }
+            total = total + widths[i].width + gap
+        end
+        if total <= avail or k == #TAB_FITS then
+            if total > avail then
+                -- still too wide: every tab gets the same share, labels cut
+                local share = math.floor(avail / math.max(n, 1)) - gap
+                for i = 1, n do
+                    local lw, cw = measure(i, fit.font, fit.count)
+                    local room = math.max(share - cw - fit.pad, 12)
+                    widths[i] = { width = share, label = math.min(lw, room), cut = lw > room }
+                end
+            end
+            return widths, fit
+        end
+    end
+end
+
 function Picker.PaintTabs()
     if not win then return end
     local tabs = Picker.Tabs()
+    for i, tab in ipairs(tabs) do
+        local b = TabButton(i)
+        b.key = tab.key
+        b.full = tab.label
+        b.label:SetText(tab.label)
+        b.count:SetText(tostring(#tab.guides))
+    end
+    local avail = win.tabs:GetWidth() or 0
+    if avail <= 0 then avail = WIN_W end
+    avail = avail - Style.S.lg * 2
+    local layout, fit = Picker.FitTabs(#tabs, avail, function(i, font, count)
+        local b = tabButtons[i]
+        Style.FixedFont(b.label, font, "")
+        Style.FixedFont(b.count, count, "")
+        b.label:SetWidth(0)
+        return (b.label:GetStringWidth() or 60), (b.count:GetStringWidth() or 10) + 6
+    end)
+    Picker.tabLayout = layout
     local x = Style.S.lg
     for i = 1, math.max(#tabs, #tabButtons) do
         local tab, b = tabs[i], tabButtons[i]
-        if tab and not b then
-            b = CreateFrame("Button", nil, win.tabs)
-            b:SetHeight(TAB_H)
-            b.label = Style.Text(b, 13, C.dim)
-            b.label:SetPoint("CENTER", 0, 1)
-            b.count = Style.Text(b, 11, C.faint)
-            b.count:SetPoint("LEFT", b.label, "RIGHT", 6, 0)
-            b.line = b:CreateTexture(nil, "OVERLAY")
-            b.line:SetPoint("BOTTOMLEFT", 6, 0)
-            b.line:SetPoint("BOTTOMRIGHT", -6, 0)
-            b.line:SetHeight(2)
-            Style.Fill(b.line, C.blue)
-            b:SetScript("OnClick", function(self) Picker.SelectTab(self.key) end)
-            b:SetScript("OnEnter", function(self) if self.key ~= Picker.tab then Style.TextColor(self.label, C.text) end end)
-            b:SetScript("OnLeave", function() Picker.PaintTabs() end)
-            tabButtons[i] = b
-        end
         if tab then
             local on = query == "" and tab.key == Picker.tab
-            b.key = tab.key
-            b.label:SetText(tab.label)
-            b.count:SetText(tostring(#tab.guides))
+            local l = layout[i]
+            Style.FixedFont(b.label, fit.font, "")
+            Style.FixedFont(b.count, fit.count, "")
             Style.TextColor(b.label, on and { 1, 1, 1 } or C.dim)
             b.line:SetShown(on)
-            local w = (b.label:GetStringWidth() or 60) + (b.count:GetStringWidth() or 10) + 34
-            b:SetWidth(w)
+            b.cut = l.cut
+            b.label:SetWidth(l.cut and l.label or 0)
+            b:SetWidth(l.width)
             b.label:ClearAllPoints()
-            b.label:SetPoint("LEFT", 14, 1)
+            b.label:SetPoint("LEFT", math.floor(fit.pad / 2 - 3), 1)
             b:ClearAllPoints()
             b:SetPoint("BOTTOMLEFT", win.tabs, "BOTTOMLEFT", x, 0)
-            x = x + w + 2
+            x = x + l.width + 2
             b:Show()
         elseif b then
             b:Hide()
