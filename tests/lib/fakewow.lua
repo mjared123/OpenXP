@@ -436,7 +436,7 @@ function Game:InstallGlobals()
     GetNumSkillLines = function() return #visibleSkills() end
     GetSkillLineInfo = function(i)
         local l = visibleSkills()[i]
-        if l then return l[1], l[2] or false, l[3] or false, l[4] or 0, 0, 0, 300 end
+        if l then return l[1], l[2] or false, l[3] or false, l[4] or 0, 0, 0, l[5] == nil and 300 or l[5] or nil end
     end
     GetSpellInfo = function(id) return game.spellNames[id] end
     IsSpellKnown = function(id) return game.spells[id] == true end
@@ -670,18 +670,21 @@ end
 -- Things the player does
 ------------------------------------------------------------------------
 
---- The character's skill at `rank` (added under a "Professions" heading).
-function Game:SetSkill(name, rank)
+--- The character's skill at `rank` (added under a "Professions" heading),
+--- with maximum `max` (default 300; false: the game gives none).
+function Game:SetSkill(name, rank, max)
+    if max == nil then max = 300 end
     for _, l in ipairs(self.skillLines) do
         if l[1] == name and not l[2] then
             l[4] = rank
+            l[5] = max
             self:Fire("SKILL_LINES_CHANGED")
             self:Flush()
             return
         end
     end
     if not self.skillLines[1] then self.skillLines[1] = { "Professions", true, true } end
-    self.skillLines[#self.skillLines + 1] = { name, false, false, rank }
+    self.skillLines[#self.skillLines + 1] = { name, false, false, rank, max }
     self:Fire("SKILL_LINES_CHANGED")
     self:Flush()
 end

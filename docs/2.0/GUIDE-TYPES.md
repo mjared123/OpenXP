@@ -14,10 +14,16 @@ note says what was built, where, and what differs from the prompt.
 |---|---|---|
 | `boss` | the kill is saved for this lockout, or the game's saved lockout says so | `ENCOUNTER_END` with success 1 (a wipe doesn't count); `COMBAT_LOG_EVENT_UNFILTERED` `UNIT_DIED` for `npc`; `GetSavedInstanceEncounterInfo` (names) on `UPDATE_INSTANCE_INFO`; `C_RaidLocks.IsEncounterComplete(guide.instance, encounter)` |
 | `skill` | rank >= `level` | `GetSkillLineInfo` 4th value; names mapped to the client's language; a collapsed heading uses the rank last seen (list or `CHAT_MSG_SKILL`) |
-| `learn` | the spell is known | `IsSpellKnown`, `IsPlayerSpell`, recipes from `NEW_RECIPE_LEARNED`, `LEARNED_SPELL_IN_TAB` and the profession window (`TRADE_SKILL_SHOW`, `CRAFT_SHOW`), a profession's skill showing up |
+| `learn` | the spell is known; with `cap` and `skill` (a profession rank), also once the skill's maximum is at least `cap` | `IsSpellKnown`, `IsPlayerSpell`, recipes from `NEW_RECIPE_LEARNED`, `LEARNED_SPELL_IN_TAB` and the profession window (`TRADE_SKILL_SHOW`, `CRAFT_SHOW`), a profession's skill showing up |
 | `rep` | standing >= `standing` | `GetFactionInfoByID` (else `C_Reputation.GetFactionDataByID`), by id |
 | `gear` | any item owned | `GetItemCount(id, true)`, `IsEquippedItem`, the bank as seen at the last visit |
 | `confirm` | the player ticked it | a click on the card line; kept per character |
+
+The skill's maximum is GetSkillLineInfo's 7th value, kept like the rank
+(`OXP.char.skillMax`): client-language names, a collapsed heading uses the last
+one seen, an unlearned skill forgets it. It is read again on
+SKILL_LINES_CHANGED for every skill the loaded guide's `skill` goals, `skill`
+conditions and `learn` goals with `cap` name.
 
 Kills are saved as `OXP.char.bossKills[encounter]`, `OXP.char.bossNpcKills[npc]`
 and `OXP.char.bossNameKills[name]`, each holding the `time()` the lockout ends

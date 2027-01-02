@@ -530,11 +530,18 @@ Goals.Define("skill", {
     end,
 })
 
--- A spell or recipe known.
+-- A spell or recipe known. A profession rank ("Learn Journeyman Tailoring",
+-- `cap = 150, skill = "Tailoring"`) is also done once the skill's maximum
+-- is at least `cap`: the client may not report a rank's spell as known.
 Goals.Define("learn", {
     fields = { "spell", "name" },
     state = function(g, marks)
-        return done(marks[g] or OXP.Progress.KnowsSpell(g.spell, g.nameEn or g.name))
+        if marks[g] or OXP.Progress.KnowsSpell(g.spell, g.nameEn or g.name) then return "done" end
+        if g.cap and g.skill then
+            local max = OXP.Progress.SkillMax(g.skill)
+            if max and max >= g.cap then return "done" end
+        end
+        return "todo"
     end,
 })
 

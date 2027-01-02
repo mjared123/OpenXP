@@ -80,44 +80,61 @@ function Progress.EnglishSkill(name)
     return nil
 end
 
-local function Remember(english, rank)
+local function Remember(english, rank, max)
     local c = Char()
     if not (c and english) then return end
     c.skills = c.skills or {}
-    if c.skills[english] ~= rank then
+    c.skillMax = c.skillMax or {}
+    if c.skills[english] ~= rank or (max ~= false and c.skillMax[english] ~= max) then
         c.skills[english] = rank
+        if max ~= false then c.skillMax[english] = max end
         Changed()
     end
 end
 
---- The rank of a skill (English name), or nil when the character doesn't
---- have it or it can't be seen. A profession under a collapsed heading in
---- the skill window isn't listed: then the rank last seen counts (from the
---- list or a "Your skill in X has increased to N" message), never 0.
-function Progress.SkillRank(english)
+--- The rank and maximum of a skill (English name): rank, max, or nil when
+--- the character doesn't have it or it can't be seen. A profession under a
+--- collapsed heading in the skill window isn't listed: then what was last
+--- seen counts (the rank also from "Your skill in X has increased to N"),
+--- never 0. The maximum (GetSkillLineInfo's 7th value: 75 Apprentice, 150
+--- Journeyman, 225 Expert, 300 Artisan) is nil when the game gives none.
+function Progress.SkillInfo(english)
     if not english then return nil end
     local c = Char()
     local remembered = c and c.skills and c.skills[english]
-    if not (GetNumSkillLines and GetSkillLineInfo) then return remembered end
+    local rememberedMax = c and c.skillMax and c.skillMax[english]
+    if not (GetNumSkillLines and GetSkillLineInfo) then return remembered, rememberedMax end
     local n = GetNumSkillLines() or 0
-    if n == 0 then return remembered end -- the list isn't there yet (just logged in)
+    if n == 0 then return remembered, rememberedMax end -- the list isn't there yet (just logged in)
     local names = Progress.SkillNames(english)
     local collapsed = false
     for i = 1, n do
-        local name, header, expanded, rank = GetSkillLineInfo(i)
+        local name, header, expanded, rank, _, _, max = GetSkillLineInfo(i)
         if header then
             if not expanded then collapsed = true end
         elseif name and names[name] then
             rank = tonumber(rank) or 0
-            Remember(english, rank)
-            return rank
+            max = tonumber(max)
+            if max and max <= 0 then max = nil end
+            Remember(english, rank, max)
+            return rank, max
         end
     end
-    if collapsed then return remembered end
+    if collapsed then return remembered, rememberedMax end
     -- every heading open and it isn't listed: the character hasn't got it
     -- (or unlearned it)
-    if remembered ~= nil then Remember(english, nil) end
+    if remembered ~= nil or rememberedMax ~= nil then Remember(english, nil, nil) end
     return nil
+end
+
+--- The rank of a skill (English name), or nil (see SkillInfo).
+function Progress.SkillRank(english)
+    return (Progress.SkillInfo(english))
+end
+
+--- The skill's maximum rank (English name), or nil (see SkillInfo).
+function Progress.SkillMax(english)
+    return select(2, Progress.SkillInfo(english))
 end
 
 --- Has the character got this skill at rank `n` or higher (1 without n)?
@@ -141,7 +158,7 @@ function Progress.OnSkillMessage(msg)
     local name, rank = msg:match(SkillUpPattern())
     if not name then return end
     local english = Progress.EnglishSkill(name)
-    if english then Remember(english, tonumber(rank)) end
+    if english then Remember(english, tonumber(rank), false) end
     Changed()
 end
 

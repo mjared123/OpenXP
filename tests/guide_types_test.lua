@@ -213,6 +213,66 @@ do
     noErrors(game, "learn")
 end
 
+print("-- learn a profession rank: done when the skill's maximum reaches cap, even if the spell isn't reported known")
+do
+    local game, OXP = newGame()
+    local g = { "learn", spell = 3909, name = "Journeyman Tailoring", cap = 150, skill = "Tailoring" }
+    game:SetSkill("Tailoring", 60, 75)
+    t.eq(state(OXP, g), "todo", "60 of 75, spell not known: not done")
+    t.eq(state(OXP, { "learn", spell = 3909, name = "Journeyman Tailoring" }), "todo", "without cap: not done")
+    OXP.Progress.Watch(nil, { Tailoring = true })
+    game:SetSkill("Tailoring", 60, 150) -- trained: SKILL_LINES_CHANGED
+    t.eq(OXP.char.skillMax.Tailoring, 150, "the new maximum is read on SKILL_LINES_CHANGED")
+    t.eq(state(OXP, g), "done", "60 of 150, spell still not known: done")
+    t.eq(state(OXP, { "learn", spell = 3909, name = "Journeyman Tailoring" }), "todo", "without cap: nothing changes")
+    game.skillLines[1][3] = false
+    t.eq(state(OXP, g), "done", "heading collapsed: the maximum last seen counts")
+    local game2, OXP2 = newGame(nil, game:SavedVariables())
+    game2.skillLines = { { "Professions", true, false }, { "Tailoring", false, false, 60, 150 } }
+    t.eq(state(OXP2, g), "done", "after a /reload, heading collapsed: done")
+    game2.skillLines = { { "Professions", true, true }, { "Tailoring", false, false, 60, 150 } }
+    t.eq(state(OXP2, g), "done", "after a /reload: done")
+    game2.skillLines = { { "Professions", true, true } }
+    t.eq(state(OXP2, g), "todo", "unlearned: the maximum is forgotten")
+    t.eq(OXP2.char.skillMax.Tailoring, nil, "no maximum kept for an unlearned skill")
+    game:SetSkill("Tailoring", 210, 225)
+    game.skillLines[1][3] = true
+    t.eq(state(OXP, { "learn", spell = 12180, name = "Artisan Tailoring", cap = 300, skill = "Tailoring" }), "todo",
+        "cap 300 at 210 of 225: not done")
+    -- the spell known, no maximum from the game: done
+    local game3, OXP3 = newGame()
+    game3:SetSkill("Tailoring", 60, false)
+    game3.spells[3909] = true
+    t.eq(state(OXP3, g), "done", "spell known, no maximum: done")
+    game3.spells[3909] = nil
+    t.eq(state(OXP3, g), "todo", "no maximum, spell not known: not done")
+    noErrors(game, "learn cap")
+    noErrors(game2, "learn cap reload")
+end
+do
+    local game, OXP = newGame({ faction = "Alliance", race = "Human", class = "WARRIOR", level = 60, locale = "deDE" })
+    game.spellNames[3908] = "Schneiderei"
+    game:SetSkill("Schneiderei", 80, 150)
+    t.eq(state(OXP, { "learn", spell = 3909, name = "Journeyman Tailoring", cap = 150, skill = "Tailoring" }), "done",
+        "German client: Schneiderei's maximum 150 counts for Tailoring")
+    noErrors(game, "learn cap deDE")
+end
+do
+    -- a skill only a learn goal names is watched
+    local game, OXP = newGame()
+    OXP.AddGuides({ file = "Sample-Rank", faction = "Alliance", {
+        name = "1-150 Rank test", group = "SoupEngine Professions (Alliance)", only = "Alliance", type = "profession",
+        steps = { { when = { { "skill", name = "Tailoring", n = 76, neg = true } },
+            { "learn", spell = 3909, name = "Journeyman Tailoring", cap = 150, skill = "Leatherworking", text = "Learn" } },
+            { { "xp", level = 61 } } } } })
+    OXP.Engine.Load(guide(OXP, "1-150 Rank test"), 1)
+    t.ok(OXP.Progress.watchSkills and OXP.Progress.watchSkills.Leatherworking, "a learn goal's skill is watched")
+    game:SetSkill("Leatherworking", 50, 150)
+    game:Advance(1)
+    t.eq(OXP.Engine.GetSteps()[OXP.Engine.GetPosition()].index, 2, "trained: the rank step is passed")
+    noErrors(game, "learn cap watch")
+end
+
 print("-- gear: worn, in bags, in the bank; not owned")
 do
     local game, OXP = newGame()

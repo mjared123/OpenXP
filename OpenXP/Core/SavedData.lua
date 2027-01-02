@@ -108,6 +108,7 @@ local CHAR_DEFAULTS = {
     bossNpcKills = {},    -- [npc id] = time() the lockout ends
     bossNameKills = {},   -- [boss name] = time() the lockout ends (the game's saved lockouts)
     skills = {},          -- [English skill name] = rank last seen
+    skillMax = {},        -- [English skill name] = maximum rank last seen (75, 150, 225, 300)
     recipes = {},         -- [spell id] = true: a recipe seen learned or in a profession window
     recipeNames = {},     -- [recipe name] = true, as the profession window shows it
     rep = {},             -- [faction id] = standing last seen

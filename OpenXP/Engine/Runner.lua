@@ -619,6 +619,7 @@ function Engine.WatchProgress()
         for _, goal in ipairs(step.goals) do
             if goal[1] == "boss" and goal.npc then npcs[goal.npc] = true end
             if goal[1] == "skill" and goal.skill then skills[goal.skill] = true end
+            if goal[1] == "learn" and goal.cap and goal.skill then skills[goal.skill] = true end
         end
         for _, c in ipairs(step.when or {}) do
             if c[1] == "skill" and c.name then skills[P.EnglishSkill(c.name) or c.name] = true end
