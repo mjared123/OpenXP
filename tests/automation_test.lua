@@ -203,6 +203,68 @@ do
 end
 
 ------------------------------------------------------------------------
+print("-- passing a line on the card also passes it in gossip, quest windows and the companion API")
+do
+    local game, OXP = newGame({ level = 4, map = 1429, x = 50, y = 50 })
+    local g = addGuide(OXP, { {
+        { "goto", zone = "1429", x = 49, y = 43 },
+        { "accept", quest = 21 }, { "target", name = "Marshal McBride" },
+        { "accept", quest = 783 }, { "target", name = "Deputy Willem" },
+    } })
+    local w, api = questWindow(game), _G.OpenXP.API
+    local first = g.steps[1][2]
+    t.ok(OXP.Engine.PassGoal(1, first), "pass the first pickup")
+    w.gossip.available = { { questID = 21 }, { questID = 783 } }
+    t.eq(w.event("GOSSIP_SHOW"), "gossip accept 783", "selects the other quest")
+    GetNumActiveQuests = function() return 0 end
+    GetNumAvailableQuests = function() return 1 end
+    GetAvailableTitle = function() return OXP.QuestDB.QuestName(21) end
+    SelectAvailableQuest = function() w.calls[#w.calls + 1] = "pickup" end
+    t.eq(w.event("QUEST_GREETING"), "", "leaves the passed pickup in the quest-list window")
+    w.questID = 21
+    t.eq(w.event("QUEST_DETAIL"), "", "the passed quest stays unaccepted")
+    t.eq(OXP.Automation.NoteNotOffered(197, { [783] = true }, {}), 0, "no missing quest recorded for the passed line")
+    local quests = api.GetStep().quests
+    t.eq(#quests, 1, "one quest still wanted")
+    t.eq(quests[1].quest, 783, "the other pickup is kept")
+    t.eq(api.GetTargets()[1].name, "Deputy Willem", "the target and quest agree")
+    OXP.Engine.Load(g.key)
+    t.eq(w.event("QUEST_DETAIL"), "", "still passed after reloading the guide")
+    t.ok(OXP.Engine.PassGoal(1, first, true), "undo")
+    t.eq(w.event("QUEST_GREETING"), "pickup", "selects the restored pickup")
+    t.eq(w.event("QUEST_DETAIL"), "accept", "accepts it again")
+    t.eq(api.GetStep().quests[1].quest, 21, "restored in guide order")
+    t.eq(#game.errors, 0, "no Lua errors: " .. table.concat(game.errors, " | "))
+end
+
+print("-- a passed hand-in is not picked up by the any-completed-quest fallback")
+do
+    local game, OXP = newGame({ level = 21 })
+    local g = addGuide(OXP, { { { "turnin", quest = 305 }, { "accept", quest = 306 } } })
+    game:Accept(305, 1)
+    game:FinishObjective(305, 1)
+    local w = questWindow(game)
+    w.questID = 305
+    w.gossip.active = { { questID = 305, isComplete = true } }
+    GetNumActiveQuests = function() return 1 end
+    GetActiveTitle = function() return OXP.QuestDB.QuestName(305), true end
+    SelectActiveQuest = function() w.calls[#w.calls + 1] = "select" end
+    GetNumAvailableQuests = function() return 0 end
+    OXP.Engine.PassGoal(1, g.steps[1][1])
+    t.eq(w.event("GOSSIP_SHOW"), "", "leaves it in gossip")
+    t.eq(w.event("QUEST_GREETING"), "", "leaves it in the quest-list window")
+    t.eq(w.event("QUEST_PROGRESS"), "", "does not turn it in")
+    t.eq(w.event("QUEST_COMPLETE"), "", "does not take the reward")
+    GetNumAvailableQuests = function() return 1 end
+    GetAvailableTitle = function() return OXP.QuestDB.QuestName(306) end
+    SelectAvailableQuest = function() w.calls[#w.calls + 1] = "pickup" end
+    t.eq(w.event("QUEST_GREETING"), "pickup", "the pickup with the same title is still offered")
+    OXP.Engine.PassGoal(1, g.steps[1][1], true)
+    t.eq(w.event("QUEST_PROGRESS"), "complete", "restoring it also restores hand-in")
+    t.eq(#game.errors, 0, "no Lua errors: " .. table.concat(game.errors, " | "))
+end
+
+------------------------------------------------------------------------
 print("-- quest item and target buttons")
 do
     local game, OXP = newGame({ level = 21 })

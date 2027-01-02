@@ -26,16 +26,21 @@ end
 
 -- Quests the loaded guide accepts / turns in, from the current step on (and
 -- the steps just before it, in case you're a little ahead).
+-- Keep passed lines separate so "any completed quest" can't pick them up.
 local function GuideQuests(kind)
-    local out = {}
+    local out, passed = {}, {}
     local steps = Engine.GetSteps()
     local cur = Engine.GetPosition() or 1
     for pos = math.max(1, cur - 5), math.min(#steps, cur + LOOKAHEAD) do
-        for _, g in ipairs(steps[pos].goals) do
-            if g[1] == kind and g.quest then out[g.quest] = true end
+        local step = steps[pos]
+        for _, g in ipairs(step.goals) do
+            if g[1] == kind and g.quest then
+                local list = OXP.Goals.Passed(g, step.marks) and passed or out
+                list[g.quest] = true
+            end
         end
     end
-    return out
+    return out, passed
 end
 Auto.GuideQuests = GuideQuests
 
@@ -61,7 +66,9 @@ end
 
 local function TurnInOK(id, inWindow)
     if not id then return false end
-    if GuideQuests("turnin")[id] then return true end
+    local turnins, passed = GuideQuests("turnin")
+    if turnins[id] then return true end
+    if passed[id] then return false end
     if not On("autoTurnIn") or OXP.settings.autoTurnInAny == false then return false end
     if not OXP.Quests.IsOnQuest(id) then return false end
     return not (inWindow and WindowAsksToPay())
@@ -193,7 +200,8 @@ end)
 -- A quest-giver with only quests to offer (no gossip): the old greeting window
 OXP.On("QUEST_GREETING", function()
     if not On("skipGossip") then return end
-    local turnins, accepts = GuideQuests("turnin"), GuideQuests("accept")
+    local turnins, passed = GuideQuests("turnin")
+    local accepts = GuideQuests("accept")
     -- the window only gives titles; the game's and our data's can differ in
     -- case and punctuation ("The Excavation Team" / "the Excavation Team")
     local function key(s) return s and s:lower():gsub("[%p%s]+", " "):gsub("^ ", ""):gsub(" $", "") end
@@ -201,9 +209,8 @@ OXP.On("QUEST_GREETING", function()
         local k = key(title)
         return k ~= nil and (key(OXP.QuestDB.QuestName(id)) == k or key(OXP.Quests.GetTitle(id)) == k)
     end
-    local function idOf(title)
-        for id in pairs(turnins) do if same(id, title) then return id end end
-        for id in pairs(accepts) do if same(id, title) then return id end end
+    local function idOf(title, list)
+        for id in pairs(list) do if same(id, title) then return id end end
     end
     -- same order as the gossip window: the guide's finished quests, the
     -- guide's next quest to take, then any other finished quest. Never one
@@ -214,7 +221,8 @@ OXP.On("QUEST_GREETING", function()
     local nActive = GetNumActiveQuests and GetNumActiveQuests() or 0
     local function ready(i)
         local title, isComplete = GetActiveTitle(i)
-        local id = idOf(title)
+        -- A hand-in and the next pickup can have the same title.
+        local id = idOf(title, turnins) or idOf(title, passed) or idOf(title, accepts)
         return isComplete == true or isComplete == 1 or (id ~= nil and OXP.Quests.IsComplete(id)), id
     end
     for i = 1, nActive do
@@ -225,15 +233,14 @@ OXP.On("QUEST_GREETING", function()
         end
     end
     for i = 1, (GetNumAvailableQuests and GetNumAvailableQuests() or 0) do
-        local id = idOf(GetAvailableTitle(i))
-        if id and accepts[id] then
+        if idOf(GetAvailableTitle(i), accepts) then
             SelectAvailableQuest(i)
             return
         end
     end
     for i = 1, nActive do
         local ok, id = ready(i)
-        if any and ok and not (id and turnins[id]) then
+        if any and ok and not (id and (turnins[id] or passed[id])) then
             SelectActiveQuest(i)
             return
         end
@@ -254,7 +261,8 @@ local function WantedHere()
     local steps = Engine.GetSteps()
     for _, pos in ipairs(Engine.GetActive() or {}) do
         for _, g in ipairs(steps[pos] and steps[pos].goals or {}) do
-            if g[1] == "accept" and g.quest and not OXP.Quests.IsOnQuest(g.quest)
+            if g[1] == "accept" and g.quest and not OXP.Goals.Passed(g, steps[pos].marks)
+                and not OXP.Quests.IsOnQuest(g.quest)
                 and not OXP.Quests.IsTurnedIn(g.quest) then
                 out[#out + 1] = g.quest
             end
