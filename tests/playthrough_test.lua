@@ -165,7 +165,7 @@ for _, faction in ipairs({ "Alliance", "Horde" }) do
             -- Then SoupEngine's dungeon and zone guides, each on its own, when
             -- their files are in Guides.xml (inside steps have no goto: they
             -- finish by quest state, like the rest).
-            for _, groupName in ipairs({ "OpenXP Dungeons", "SoupEngine Dungeons (" .. faction .. ")",
+            for _, groupName in ipairs({ "OpenXP Dungeons", "OpenXP Extras", "SoupEngine Dungeons (" .. faction .. ")",
                     "SoupEngine Zones (" .. faction .. ")" }) do
             for _, d in ipairs(OXP.Registry.ForPlayer(nil, groupName)) do
                 OXP.Engine.Load(d, 1)

@@ -4,6 +4,7 @@
   <Script file="Leveling\Horde\PoleStar-01-60.lua"/>
   <Script file="Dungeons\Alliance.lua"/>
   <Script file="Dungeons\Horde.lua"/>
+  <Script file="Extras\CozySleepingBag.lua"/>
   <Script file="SoupEngine\Alliance\SoupDungeon-Alcaz-Prison.lua"/>
   <Script file="SoupEngine\Alliance\SoupDungeon-Blackfathom-Deeps.lua"/>
   <Script file="SoupEngine\Alliance\SoupDungeon-Blackmaw-Hold.lua"/>
