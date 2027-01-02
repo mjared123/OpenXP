@@ -542,10 +542,11 @@ end
 local NO_SPOT, SameSpot
 
 local function SpotTarget(spot, title)
-    if not (spot and spot[2] and spot[2] > 0) then return nil end
+    if not (spot and spot[2] and spot[2] > 0 and spot[3] and spot[4]) then return nil end
     local wx, wy, inst = OXP.Places.ToWorld(spot[2], spot[3], spot[4])
     if not wx then return nil end
-    return { wx = wx, wy = wy, instance = inst, map = spot[2], title = title or spot[1] }
+    return { wx = wx, wy = wy, instance = inst, map = spot[2], x = spot[3], y = spot[4],
+        detour = true, title = OXP.Locale.Name(spot[1]) or title }
 end
 
 local function QuestLevelText(info)
@@ -570,33 +571,42 @@ function Card.DetourStep()
     if not id then return nil end
     local info = QuestDB.Info(id) or {}
     local name = QuestDB.QuestName(id)
-    local title, lines, target
+    local title, lines, spot, objective
     if not Quests.IsOnQuest(id) then
-        local who = info.s and info.s[1] or "?"
+        spot = QuestDB.QuestSpot(id, "accept")
+        local who = spot and OXP.Locale.Name(spot[1])
         title = fmt(L("Pick up %s"), name) .. QuestLevelText(info)
-        local where = info.s and info.s[2] == 0 and L("Loot or use %s to start it") or L("Get it from %s")
-        lines = { { text = fmt(where, who) } }
+        local where = spot and spot[2] == 0 and L("Loot or use %s to start it") or L("Get it from %s")
+        lines = who and { { text = fmt(where, who) } } or {}
         if info.r and (OXP.Player.level or 1) < info.r then
             lines[#lines + 1] = { text = fmt(L("|cFFF2C35CYou need level %d for this quest|r"), info.r), plain = true }
         end
-        target = SpotTarget(info.s)
     else
         local open, objs = false, {}
         for i = 1, 8 do
             local o = Quests.GetObjective(id, i)
             if not o then break end
             objs[#objs + 1] = { text = o.text or "", done = o.done }
-            if not o.done then open = true end
+            if not o.done then
+                open = true
+                spot = spot or QuestDB.QuestSpot(id, "complete", i)
+            end
         end
         if open then
             title = fmt(L("Do %s"), name) .. QuestLevelText(info)
             lines = objs
-            target = SpotTarget(info.o and info.o[1])
+            objective = spot and OXP.Locale.Name(spot[1])
         else
             title = fmt(L("Turn in %s"), name) .. QuestLevelText(info)
-            lines = { { text = fmt(L("Talk to %s"), info.f and info.f[1] or "?") } }
-            target = SpotTarget(info.f)
+            spot = QuestDB.QuestSpot(id, "turnin")
+            local who = spot and OXP.Locale.Name(spot[1])
+            lines = who and { { text = fmt(L("Talk to %s"), who) } } or {}
         end
+    end
+    local target = SpotTarget(spot, name)
+    local at = spot and OXP.Travel.Location(spot[2], spot[3], spot[4])
+    if at then
+        lines[#lines + 1] = { text = objective and (objective .. " – " .. at) or at, plain = true }
     end
     if not target then
         lines[#lines + 1] = { text = L("|cFFF2C35CNo map spot for this one in the quest data: no arrow|r"), plain = true }
@@ -611,7 +621,7 @@ function SameSpot(a, b)
     if a == b then return true end
     if not (a and b) then return false end
     if a.none or b.none then return a.none == b.none end
-    return a.map == b.map and a.instance == b.instance
+    return a.detour == b.detour and a.title == b.title and a.map == b.map and a.instance == b.instance
         and math.abs(a.wx - b.wx) < 0.5 and math.abs(a.wy - b.wy) < 0.5
 end
 
@@ -904,8 +914,11 @@ local function LayoutWarn(b, step, pos, problem, y, textWidth)
         buttons = { w.finish, w.skip }
     elseif problem.kind == "missing" then
         m.accept = Card.FindAcceptPos(id, pos)
-        local info = QuestDB.Info(id)
-        buttons = (m.accept or (info and info.s)) and { w.get, w.skip } or { w.skip }
+        local giver = QuestDB.QuestSpot(id, "accept")
+        if m.accept and giver and #OXP.Target.Waypoints(Engine.GetSteps()[m.accept]) == 0 then
+            m.accept = nil -- the quest walk knows the way but the pickup step has no waypoint
+        end
+        buttons = (m.accept or giver) and { w.get, w.skip } or { w.skip }
         text = fmt(L("You don't have %s yet"), QuestDB.QuestName(id))
     elseif problem.kind == "locked" then
         text = fmt(L("You can't get %s: doing %s locked it out"), QuestDB.QuestName(id), QuestDB.QuestName(problem.by))
@@ -1037,12 +1050,28 @@ local function LayoutBlock(b, step, pos, first)
             title = "|cFFF2C35C" .. L("WHILE YOU'RE HERE") .. ":|r " .. title
             table.insert(lines, 1, { text = "|cFFF2C35C" .. fmt(L("This is step %d. Do it now while you're here: the guide stays on step %d, nothing is skipped."), pos, Card.here.from) .. "|r", plain = true })
         end
-        -- the step is in another zone: how to get there
-        local plan = OXP.Travel.Current()
-        local real = plan and plan.target and (plan.target.real or plan.target)
-        local travel = plan and real and real.pos == pos and OXP.Travel.Lines()
+        if Card.returnTo then
+            local target = OXP.Target.Real()
+            local at = target and target.pos == pos and OXP.Travel.Location(target.map, target.x, target.y)
+            if at then
+                for _, t in ipairs(OXP.Goals.TalkTargets(step)) do
+                    if t.spot == target.goal then
+                        at = OXP.Locale.Name(t.name) .. " – " .. at
+                        break
+                    end
+                end
+                lines[#lines + 1] = { text = at, plain = true }
+            end
+        end
         local hearth = OXP.Timers and OXP.Timers.HearthLine(step)
         if hearth then lines[#lines + 1] = { text = hearth, plain = true } end
+    end
+    if role == "now" then
+        -- Use only the directions for the destination this block shows.
+        local plan = OXP.Travel.Current()
+        local real = plan and plan.target and (plan.target.real or plan.target)
+        local matches = real and (step.detour and real == OXP.Target.override or pos and real.pos == pos)
+        local travel = matches and OXP.Travel.Lines()
         if travel and #travel > 0 then
             lines[#lines + 1] = { text = "|cFFB36BFF" .. L("Getting there:") .. "|r", plain = true }
             for k, t in ipairs(travel) do

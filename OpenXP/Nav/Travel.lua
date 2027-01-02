@@ -34,6 +34,11 @@ local MIN_LEG = 25          -- yards: shorter walks aren't worth a line of their
 local REPLAN = 2            -- seconds between working the way out again
 local NEAR = 1200           -- yards: a spot in the next zone this close is walked to, never hearthed to
 
+function Travel.Location(map, x, y, label)
+    if not (map and map > 0 and x and y) then return nil end
+    return fmt("%s  (%.1f / %.1f)", label or Places.ZoneName(map) or ("#" .. map), x, y)
+end
+
 function Travel.IsOn()
     return OXP.settings.travel ~= false
 end
@@ -361,6 +366,53 @@ local function Search(from, to)
     return path, best[to]
 end
 
+-- A quest walk has no guide prose explaining which zones to cross. Show
+-- them in travel order, using the client's names, plus named crossings.
+local crossings = {
+    ["Dun Algaz"] = 836, ["the Thandol Span"] = 880, ["the Bulwark"] = 152,
+    ["Blackrock Mountain"] = 254, ["the Great Lift"] = 1718,
+    ["the Talondeep Path"] = 1276, ["Timbermaw Hold"] = 1769,
+}
+local function DetourVia(pts)
+    local via = {}
+    local function add(name)
+        if name and name ~= via[#via] then via[#via + 1] = name end
+    end
+    for i = 2, #pts - 1 do
+        local p = pts[i]
+        if p.kind == "gate" then
+            local area = crossings[p.name]
+            if area then add(OXP.Locale.Resolve(fmt("{area:%d|%s}", area, p.name))) end
+            for map in pairs(p.zones) do
+                if pts[i + 1].zones[map] and not pts[1].zones[map] and not pts[#pts].zones[map] then
+                    add(Places.ZoneName(map))
+                end
+            end
+        end
+    end
+    return #via > 0 and table.concat(via, " → ") or nil
+end
+
+local function CatchupPlace(leg, nextLeg)
+    local n = leg.to
+    local display = OXP.Locale.Show(n.name) or "?"
+    if n.kind ~= "dock" and n.kind ~= "fp" then return display end
+    -- The zeppelin named for Undercity actually leaves from one of
+    -- two towers in Tirisfal. Give the coordinates on the boarding map.
+    local city = ((OXP.travelData or {}).fpCity or {})[n.name:gsub("^the ", "")]
+    if leg.kind == "walk" and nextLeg then
+        local map = next(n.zones)
+        if map and map > 0 then
+            local x, y = Places.ToZone(n.wx, n.wy, map)
+            local port = n.kind == "dock" and not city and display or nil
+            return display, Travel.Location(map, x, y, port)
+        end
+    elseif n.kind == "dock" and city then
+        return Places.ZoneName(city) or display
+    end
+    return display
+end
+
 -- The path as legs, each with what it says: { kind, text, to, pts }.
 local function Legs(path, target)
     local legs, walk = {}, nil
@@ -381,48 +433,56 @@ local function Legs(path, target)
     local out = {}
     for k, leg in ipairs(legs) do
         local n, nextLeg = leg.to, legs[k + 1]
+        local display, boarding = n.name or "?"
+        if target.catchup then display, boarding = CatchupPlace(leg, nextLeg) end
         if leg.kind == "walk" then
             local len = 0
             for i = 2, #leg.pts do len = len + (Dist(leg.pts[i - 1], leg.pts[i]) or 0) end
             if len >= MIN_LEG or not nextLeg then
                 local through
-                for i = 2, #leg.pts - 1 do
-                    if leg.pts[i].kind == "gate" then through = leg.pts[i].name end
+                if target.catchup then
+                    through = DetourVia(leg.pts)
+                else
+                    for i = 2, #leg.pts - 1 do
+                        if leg.pts[i].kind == "gate" then through = leg.pts[i].name end
+                    end
                 end
                 if nextLeg and nextLeg.kind == "fly" then
-                    leg.text = fmt(L("Go to the %s flight master"), n.name or "?")
+                    leg.text = fmt(L("Go to the %s flight master"), display)
+                    if boarding then leg.text = leg.text .. " – " .. boarding end
                 elseif nextLeg and (nextLeg.kind == "boat" or nextLeg.kind == "zeppelin") then
-                    leg.text = fmt(L("Go to the %s at %s"), L(nextLeg.kind), n.name or "?")
+                    leg.text = fmt(L("Go to the %s at %s"), L(nextLeg.kind), boarding or display)
                 elseif nextLeg and nextLeg.kind == "tram" then
                     leg.text = L("Go to the Deeprun Tram")
+                    if boarding then leg.text = leg.text .. " – " .. boarding end
                 elseif n == target then
                     local zone = Places.ZoneName(target.map)
                     leg.text = zone and fmt(L("Head into %s"), zone) or L("Walk the rest of the way")
                 else
-                    leg.text = fmt(L("Walk to %s"), n.name or "?")
+                    leg.text = fmt(L("Walk to %s"), display)
                 end
                 if through then leg.text = leg.text .. fmt(L(" (through %s)"), through) end
                 leg.len = len
                 out[#out + 1] = leg
             end
         elseif leg.kind == "fly" then
-            leg.text = fmt(L("Fly to %s"), n.name or "?")
+            leg.text = fmt(L("Fly to %s"), display)
             out[#out + 1] = leg
         elseif leg.kind == "hearth" then
-            leg.text = fmt(L("Use your Hearthstone (to %s)"), n.name or "?")
+            leg.text = fmt(L("Use your Hearthstone (to %s)"), display)
             out[#out + 1] = leg
         elseif leg.kind == "teleport" then
             -- the spell's name as the game shows it ("Teleport: Stormwind"),
             -- so every language reads right
             local spell = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(n.spell))
-                or (GetSpellInfo and GetSpellInfo(n.spell)) or ("Teleport: " .. (n.name or "?"))
+                or (GetSpellInfo and GetSpellInfo(n.spell)) or ("Teleport: " .. display)
             leg.text = fmt(L("Use %s"), spell)
             out[#out + 1] = leg
         elseif leg.kind == "tram" then
-            leg.text = fmt(L("Take the Deeprun Tram to %s"), n.name or "?")
+            leg.text = fmt(L("Take the Deeprun Tram to %s"), display)
             out[#out + 1] = leg
         else
-            leg.text = fmt(L("Take the %s to %s"), L(leg.kind), n.name or "?")
+            leg.text = fmt(L("Take the %s to %s"), L(leg.kind), display)
             out[#out + 1] = leg
         end
     end
@@ -440,12 +500,18 @@ local lastAt, lastKey = 0, nil
 --- another zone (worked out at most every REPLAN seconds). nil when the
 --- arrow can go straight there.
 function Travel.PlanFor(target)
-    if not (target and target.wx and target.map) then Travel.plan = nil return nil end
+    if not (target and target.wx and target.map) then Travel.plan, lastKey = nil, nil return nil end
+    local catchup = target.detour or (OXP.Card and OXP.Card.returnTo ~= nil)
+    -- Never carry the previous quest's directions into a new part of the
+    -- chain, even if the quest changes in flight or at the very same spot.
+    if Travel.plan and (Travel.plan.target ~= target or Travel.plan.catchup ~= catchup) then
+        Travel.plan, lastKey = nil, nil
+    end
     local px, py, pinst = Places.Player()
     local _, _, pmap = Places.PlayerZone()
     if not px then return Travel.plan end
     if UnitOnTaxi and UnitOnTaxi("player") then return Travel.plan end
-    if pmap == target.map then Travel.plan = nil return nil end
+    if pmap == target.map then Travel.plan, lastKey = nil, nil return nil end
     local now = GetTime and GetTime() or 0
     local key = fmt("%s:%d:%d", tostring(target.map), floor(target.wx), floor(target.wy))
     if key == lastKey and now - lastAt < REPLAN then return Travel.plan end
@@ -453,7 +519,7 @@ function Travel.PlanFor(target)
 
     local from = { wx = px, wy = py, inst = pinst, zones = { [pmap or 0] = true }, name = L("you"), kind = "you" }
     local to = { wx = target.wx, wy = target.wy, inst = target.instance, zones = { [target.map] = true },
-                 name = target.title, kind = "target", map = target.map }
+                 name = target.title, kind = "target", map = target.map, catchup = catchup }
     -- just over a zone border (the Snapjaws along the river in Alterac, with
     -- their spot in Hillsbrad): walk, the arrow copes. Without this the
     -- planner, which only knows a costly "far" walk between zones, sent you
@@ -468,10 +534,11 @@ function Travel.PlanFor(target)
         Travel.plan = nil
         return nil
     end
-    Travel.plan = { legs = legs, target = target, at = now, from = from }
+    Travel.plan = { legs = legs, target = target, at = now, from = from, catchup = catchup }
     -- the plan's first flight, kept a while: the plan itself can be dropped
     -- for a moment (at the flight master the map is open, Automation.lua)
     Travel.lastFly = nil
+    if target.detour then return Travel.plan end -- directions only during a chain walk
     for _, leg in ipairs(legs) do
         if leg.kind == "fly" and leg.to and leg.to.name then
             Travel.lastFly = { name = leg.to.name, at = now }
@@ -530,8 +597,13 @@ end
 
 --- The plan while the arrow still uses it.
 function Travel.Current()
+    -- A quest walk needs directions even before the arrow draws or with
+    -- the arrow hidden. No quest spot means no directions.
+    if not Travel.IsOn() then return nil end
+    if OXP.Card and OXP.Card.detour then return Travel.PlanFor(OXP.Target.override) end
+    if OXP.Card and OXP.Card.returnTo then return Travel.PlanFor(OXP.Target.Real()) end
     local plan = Travel.plan
-    if not plan or not Travel.IsOn() then return nil end
+    if not plan or plan.catchup then return nil end
     local now = GetTime and GetTime() or 0
     if now - (plan.at or 0) > 10 and not (UnitOnTaxi and UnitOnTaxi("player")) then return nil end
     return plan
