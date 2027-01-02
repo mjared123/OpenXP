@@ -99,6 +99,39 @@ do
     t.eq(#sold, 0, "Shift held: nothing")
 end
 
+print("-- pause cancels both a pending sale and the rest of a sale in progress")
+do
+    local game = FakeWoW.New(ROOT, { level = 10 })
+    local OXP = game:LoadAddon()
+    game:Login()
+    sold = {}
+    bags({ { 100, 0, 1, 5 }, { 105, 0, 1, 2 } })
+    game:Fire("MERCHANT_SHOW")
+    OXP.RunCommand("pause")
+    runDelayed(game)
+    t.eq(#sold, 0, "nothing sold during pause")
+    game:Fire("MERCHANT_CLOSED")
+    OXP.RunCommand("resume")
+
+    sold = {}
+    bags({ { 100, 0, 1, 5 }, { 105, 0, 1, 2 } })
+    game:Fire("MERCHANT_SHOW")
+    local queued = game.delayed
+    game.delayed = {}
+    for _, fn in ipairs(queued) do fn() end
+    t.eq(#sold, 1, "first sale went through")
+    OXP.RunCommand("pause")
+    OXP.RunCommand("resume")
+    runDelayed(game)
+    t.eq(#sold, 1, "resuming before the next timer doesn't revive the sale")
+    game:Fire("MERCHANT_CLOSED")
+    bags({ { 106, 0, 1, 1 } })
+    game:Fire("MERCHANT_SHOW")
+    runDelayed(game)
+    t.eq(sold[#sold], 106, "a new visit sells as usual")
+    t.eq(#game.errors, 0, "no Lua errors: " .. table.concat(game.errors, " | "))
+end
+
 print("-- no global GetItemInfo (newer clients): C_Item.GetItemInfo is used")
 do
     local game = FakeWoW.New(ROOT, { level = 10 })
@@ -173,6 +206,11 @@ do
     OXP.settings.autoDiscardJunk = true
     OXP.Automation.WorldClick()
     t.eq(deleted, nil, "on, but no full-bags message: nothing")
+    game:Fire("UI_ERROR_MESSAGE", 3, ERR_INV_FULL or "Inventory is full.")
+    OXP.RunCommand("pause")
+    OXP.RunCommand("resume")
+    OXP.Automation.WorldClick()
+    t.eq(deleted, nil, "pause clears a pending bag-full deletion")
     game:Fire("UI_ERROR_MESSAGE", 3, ERR_INV_FULL or "Inventory is full.")
     OXP.Automation.WorldClick()
     t.eq(deleted, 105, "bags full, then a click: the cheapest grey item goes")

@@ -284,6 +284,30 @@ do
     game:OpenTaxi(NODES)
     runDelayed()
     t.eq(OXP.Automation.marked, 2, "Auberdine's node is marked (auto-flight off)")
+    OXP.RunCommand("pause")
+    t.eq(OXP.Automation.marked, nil, "pause clears the open map's ring")
+    game:Fire("TAXIMAP_CLOSED")
+    game:OpenTaxi(NODES)
+    runDelayed()
+    t.eq(OXP.Automation.marked, nil, "no ring on a map opened while paused")
+    OXP.RunCommand("resume")
+
+    -- If the map's nodes arrive late, the old retry must not take off
+    -- after a quick pause and resume.
+    game:Fire("TAXIMAP_CLOSED")
+    OXP.settings.autoFlight = true
+    game:OpenTaxi({ NODES[1] })
+    OXP.RunCommand("pause")
+    OXP.RunCommand("resume")
+    game.taxi[2] = { name = NODES[2], type = "REACHABLE" }
+    runDelayed()
+    t.eq(game.tookTaxi, nil, "the pending auto-flight was cancelled")
+    t.eq(OXP.Automation.marked, nil, "the old retry can't restore the ring")
+    OXP.settings.autoFlight = false
+    game:Fire("TAXIMAP_CLOSED")
+    game:OpenTaxi(NODES)
+    runDelayed()
+    t.eq(OXP.Automation.marked, 2, "a new map after resuming gets its ring")
     game:Fire("TAXIMAP_CLOSED")
     t.eq(OXP.Automation.marked, nil, "gone when the map closes")
     addGuide(OXP, { { { "goto", zone = "1440", x = 34, y = 48 }, { "accept", quest = 1010 } } })

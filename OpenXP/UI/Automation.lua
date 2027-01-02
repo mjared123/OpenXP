@@ -378,9 +378,14 @@ end
 -- The step's flight circled on the flight master's map (GitHub #87), with
 -- auto-flight off or on hold (Shift) too.
 local mark
-function Auto.MarkFlight()
+local function ClearFlightMark()
     if mark then mark:Hide() end
-    if not Engine.GetGuide() then return nil end
+    Auto.marked = nil
+end
+
+function Auto.MarkFlight()
+    ClearFlightMark()
+    if OXP.Paused() or not Engine.GetGuide() then return nil end
     -- the step's own flight, else the first flight of "Getting there"
     local i = Auto.FlightNode(true)
     local button = i and _G["TaxiButton" .. i]
@@ -412,12 +417,20 @@ function Auto.MarkFlight()
     Auto.marked = i
     return i
 end
-OXP.On("TAXIMAP_CLOSED", function()
-    if mark then mark:Hide() end
-    Auto.marked = nil
-end)
+OXP.On("TAXIMAP_CLOSED", ClearFlightMark)
+
+-- A pause cancels pending flights and sales, even if the player resumes
+-- before the timer fires.
+local pauseGeneration = 0
+local function After(delay, action)
+    local generation = pauseGeneration
+    C_Timer.After(delay, function()
+        if generation == pauseGeneration then action() end
+    end)
+end
 
 OXP.On("TAXIMAP_OPENED", function()
+    if OXP.Paused() then return end
     local fly = On("autoFlight")
     local took = false
     -- the map's nodes are there when it opens; if not yet, a moment later
@@ -435,9 +448,9 @@ OXP.On("TAXIMAP_OPENED", function()
             if tries == 1 and fly and not took and Auto.TakeFlight() then return end
             local ok, marked = pcall(Auto.MarkFlight)
             -- the way there may still be being worked out: keep looking a few seconds
-            if not (ok and marked) and tries < 16 then C_Timer.After(0.5, Try) end
+            if not (ok and marked) and tries < 16 then After(0.5, Try) end
         end
-        C_Timer.After(0.2, Try)
+        After(0.2, Try)
     else
         pcall(Auto.MarkFlight)
     end
@@ -528,7 +541,7 @@ function Auto.SellJunk()
                 if tries == 0 and atVendor then
                     tries = 1
                     use(last.bag, last.slot)
-                    if C_Timer and C_Timer.After then C_Timer.After(SELL_GAP, Next) return end
+                    if C_Timer and C_Timer.After then After(SELL_GAP, Next) return end
                 end
             else
                 total, sold = total + last.price, sold + 1
@@ -551,7 +564,7 @@ function Auto.SellJunk()
             use(e.bag, e.slot)
             last = e
         end
-        if C_Timer and C_Timer.After then C_Timer.After(SELL_GAP, Next) else Next() end
+        if C_Timer and C_Timer.After then After(SELL_GAP, Next) else Next() end
     end
     Next()
 end
@@ -561,7 +574,7 @@ OXP.On("MERCHANT_SHOW", function()
     if not On("autoSellJunk") then return end
     -- give the vendor window a moment to be ready, like 1.x did
     if C_Timer and C_Timer.After then
-        C_Timer.After(SELL_WAIT, function() if atVendor then Auto.SellJunk() end end)
+        After(SELL_WAIT, function() if atVendor then Auto.SellJunk() end end)
     else
         Auto.SellJunk()
     end
@@ -605,6 +618,13 @@ function Auto.DeleteCheapestJunk(full)
 end
 
 local roomWanted = false
+OXP.Listen("SETTINGS_CHANGED", function()
+    if not OXP.Paused() then return end
+    pauseGeneration = pauseGeneration + 1
+    selling, roomWanted = false, false
+    ClearFlightMark()
+end)
+
 OXP.On("UI_ERROR_MESSAGE", function(_, _, msg)
     if msg == (ERR_INV_FULL or "Inventory is full.") and On("autoDiscardJunk") then roomWanted = true end
 end)
