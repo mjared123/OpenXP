@@ -53,6 +53,23 @@ do
 end
 
 ------------------------------------------------------------------------
+print("-- #169: a localized taxi node without an ID can still be matched by position")
+do
+    local game, OXP = newGame({ faction = "Alliance", race = "Dwarf", locale = "deDE" })
+    local own = "Eisenschmiede, Dun Morogh"
+    game.taxi = { { name = own, type = "CURRENT" } }
+    local x, y, inst = OXP.Places.ToWorld(1426, 50, 40)
+    OXP.flightData = { nodes = { [6] = { name = "Ironforge, Dun Morogh", wx = x, wy = y, inst = inst } } }
+    local oldMap, oldPos = GetTaxiMapID, TaxiNodePosition
+    GetTaxiMapID = function() return 1426 end
+    TaxiNodePosition = function() return 0.50, 0.40 end
+    t.eq(OXP.World.TaxiNodeEnglishName(1), "Ironforge, Dun Morogh", "nearest node on the same continent")
+    TaxiNodePosition = function() return 0.50, nil end
+    t.eq(OXP.World.TaxiNodeEnglishName(1), own, "incomplete coordinates keep the client's name")
+    GetTaxiMapID, TaxiNodePosition = oldMap, oldPos
+end
+
+------------------------------------------------------------------------
 print("-- #165/#167: a breadcrumb you can't get any more doesn't hold a step")
 do
     local game, OXP = newGame({ faction = "Alliance", race = "Human", level = 2 })
