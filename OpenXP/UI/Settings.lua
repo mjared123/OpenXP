@@ -345,6 +345,40 @@ local PAGES = {
         Toggle(p, "minimapShown", L("Minimap button"), L("Left-click: the card. Right-click: the menu."),
             function() OXP.MinimapButton.Refresh() end)
     end },
+    { key = "credits", title = L("Credits"), sub = L("Where the guides' facts come from"), build = function(p)
+        Heading(p, L("Guide sources"))
+        local list = OXP.Credits and OXP.Credits.Entries() or {}
+        local width = WIDTH - SIDEBAR - S.xl * 2 - 12
+        Row(p, #list == 1 and L("1 source") or string.format(L("%d sources"), #list), #list > 0
+            and L("The raid, attunement, profession, gearing and gold guides are built from these sources. The full list is in CREDITS-GUIDES.md in the OpenXP folder. WoW can't open web pages: click an address, press Ctrl+C and paste it into your browser.")
+            or L("No guide sources are listed yet. They come with the raid, attunement, profession, gearing and gold guides."),
+            nil, 0)
+        p.y = p.y + 10
+        for _, e in ipairs(list) do
+            local name = Style.Text(p.content, 13, C.text)
+            name:SetPoint("TOPLEFT", S.xl, -p.y)
+            name:SetWidth(width)
+            name:SetText(e.name)
+            p.y = p.y + (name:GetStringHeight() or 14) + 4
+            local body = OXP.Credits.Text(e)
+            if body ~= "" then
+                local text = Style.Text(p.content, 11, C.dim)
+                text:SetPoint("TOPLEFT", S.xl, -p.y)
+                text:SetWidth(width)
+                text:SetWordWrap(true)
+                text:SetText(body)
+                p.y = p.y + (text:GetStringHeight() or 13) + 4
+            end
+            if e.url and OXP.Feedback and OXP.Feedback.LinkBox then
+                local box = OXP.Feedback.LinkBox(p.content)
+                box:SetPoint("TOPLEFT", S.xl, -p.y)
+                box:SetWidth(width)
+                box:SetLink(e.url)
+                p.y = p.y + 26
+            end
+            p.y = p.y + 14
+        end
+    end },
     { key = "about", title = L("About"), sub = L("Version, licence and help"), build = function(p)
         Heading(p, L("OpenXP"))
         local text = Style.Text(p.content, 12, C.dim)

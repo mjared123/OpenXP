@@ -400,14 +400,21 @@ end
 -- over. Each condition is { kind, field = value, neg = true to invert }.
 ------------------------------------------------------------------------
 
-local function HasSkill(name)
+-- The skill (English name, the client's own name also matches) at rank n
+-- or higher; without n, at rank 1 or higher: the character has it.
+-- Engine/Progress.lua maps the name to the client's language and keeps the
+-- rank last seen for a profession under a collapsed heading.
+local function HasSkill(name, n)
+    local P = OXP.Progress
+    if P then return P.HasSkill(P.EnglishSkill(name) or name, n) end
     if not (GetNumSkillLines and GetSkillLineInfo) then return false end
     for i = 1, GetNumSkillLines() do
-        local skill = GetSkillLineInfo(i)
-        if skill == name then return true end
+        local skill, _, _, rank = GetSkillLineInfo(i)
+        if skill == name then return (tonumber(rank) or 0) >= (n or 1) end
     end
     return false
 end
+Goals.HasSkill = HasSkill
 
 -- Group (elite) quests: the quests of every "group" condition in the loaded
 -- guides, worked out once. With Settings > Guides > "Group quests" off
@@ -440,7 +447,12 @@ local CONDITIONS = {
     end,
     complete = function(c) return Quests.IsComplete(c.quest) or Quests.IsTurnedIn(c.quest) end,
     money = function(c) return (GetMoney and GetMoney() or 0) >= (c.n or 0) end,
-    skill = function(c) return HasSkill(c.name) end,
+    skill = function(c) return HasSkill(c.name, c.n) end,
+    -- standing with a faction (by id) at n or higher: 4 Neutral ... 8 Exalted
+    rep = function(c)
+        local s = OXP.Progress and OXP.Progress.Standing(c.faction)
+        return s ~= nil and s >= (c.n or 4)
+    end,
     zone = function(c) return World.InZone(c.name) end,
     -- a group (elite) quest: only when you're in a group, or already on it
     group = function(c)
@@ -492,6 +504,70 @@ function Goals.WhenHolds(when)
     end
     return true
 end
+
+------------------------------------------------------------------------
+-- Raids, attunements, professions, gearing and gold farming
+-- (Engine/Progress.lua reads the game for these)
+------------------------------------------------------------------------
+
+-- A boss dead in the current lockout. encounter: its DungeonEncounter id
+-- (ENCOUNTER_END's first value); npc: its NPC id, for bosses the client has
+-- no encounter id for. A guide's goal has at least one (Registry checks).
+Goals.Define("boss", {
+    fields = { "name" },
+    state = function(g, marks)
+        return done(marks[g] or OXP.Progress.BossDead(g))
+    end,
+})
+
+-- A profession (or weapon) skill at `level` or higher. Crafting uses up
+-- the materials of the step before, so this never looks at the bags.
+Goals.Define("skill", {
+    fields = { "skill", "level" },
+    state = function(g)
+        local rank = OXP.Progress.SkillRank(g.skill)
+        return done(rank ~= nil and rank >= g.level)
+    end,
+})
+
+-- A spell or recipe known.
+Goals.Define("learn", {
+    fields = { "spell", "name" },
+    state = function(g, marks)
+        return done(marks[g] or OXP.Progress.KnowsSpell(g.spell, g.nameEn or g.name))
+    end,
+})
+
+-- Standing with a faction (id): 4 Neutral, 5 Friendly, 6 Honored,
+-- 7 Revered, 8 Exalted.
+Goals.Define("rep", {
+    fields = { "faction", "standing" },
+    state = function(g)
+        local s = OXP.Progress.Standing(g.faction)
+        return done(s ~= nil and s >= g.standing)
+    end,
+})
+
+-- One gear slot: items is a list of item ids, best first; done once the
+-- character owns any of them (worn, in the bags or in the bank).
+Goals.GEAR_SLOTS = { HEAD = true, NECK = true, SHOULDER = true, BACK = true, CHEST = true, WRIST = true,
+    HANDS = true, WAIST = true, LEGS = true, FEET = true, FINGER = true, TRINKET = true, MAINHAND = true,
+    OFFHAND = true, TWOHAND = true, RANGED = true, RELIC = true }
+Goals.Define("gear", {
+    fields = { "slot", "items" },
+    state = function(g)
+        return done(OXP.Progress.OwnedOf(g.items) ~= nil)
+    end,
+})
+
+-- Something the game can't tell: done once the player ticks the line on
+-- the card (marks[goal] = true; kept per character, Engine.Confirm).
+Goals.Define("confirm", {
+    fields = { "text" },
+    state = function(g, marks)
+        return done(marks[g])
+    end,
+})
 
 -- Hints: shown, never block (no state function).
 Goals.Define("text", { fields = { "text" } })

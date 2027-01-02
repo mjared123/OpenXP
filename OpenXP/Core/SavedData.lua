@@ -102,6 +102,16 @@ local CHAR_DEFAULTS = {
     guides = {},          -- [guide key] = { step = n, skipped = { [n] = true }, status = { [n] = "chain" } }
     flightPaths = {},     -- [Util.PlaceKey(name)] = true, learned flight masters
     trainers = {},        -- [npc name or id] = level when last visited
+    -- what raid, attunement, profession, gearing and gold guides look at
+    -- (Engine/Progress.lua)
+    bossKills = {},       -- [encounter id] = time() the lockout ends
+    bossNpcKills = {},    -- [npc id] = time() the lockout ends
+    bossNameKills = {},   -- [boss name] = time() the lockout ends (the game's saved lockouts)
+    skills = {},          -- [English skill name] = rank last seen
+    recipes = {},         -- [spell id] = true: a recipe seen learned or in a profession window
+    recipeNames = {},     -- [recipe name] = true, as the profession window shows it
+    rep = {},             -- [faction id] = standing last seen
+    bankItems = {},       -- [item id] = count, from the last bank visit
 }
 
 -- The look a brand-new install starts with (never applied over settings

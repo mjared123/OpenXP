@@ -6,6 +6,7 @@
 -- over to its #next until the end of the chain.
 local ROOT = ...
 local FakeWoW = dofile(ROOT .. "/tests/lib/fakewow.lua")
+local Samples = dofile(ROOT .. "/tests/data/guide_types_samples.lua")
 local t = FakeWoW.Checker("playthrough")
 
 local RACES = {
@@ -71,6 +72,40 @@ local function play(game, OXP, goal, objectives)
     elseif kind == "train" then
         game:Fire("TRAINER_SHOW")
         game:Flush()
+    -- raid, attunement, profession, gearing and gold guides
+    elseif kind == "boss" then
+        if goal.encounter then
+            game:Fire("ENCOUNTER_START", goal.encounter, goal.name, 9, 40)
+            game:Fire("ENCOUNTER_END", goal.encounter, goal.name, 9, 40, 1)
+            game:Flush()
+        end
+        if goal.npc then game:UnitDied(goal.npc) end
+    elseif kind == "skill" then
+        -- crafting uses the materials up, one point short of the goal: the
+        -- guide stays on this step, also after a /reload (Engine.Load)
+        local E = OXP.Engine
+        local at = E.GetPosition()
+        game.items = {}
+        game:SetSkill(goal.skill, math.max(goal.level - 1, 0))
+        game:Fire("BAG_UPDATE_DELAYED")
+        game:Flush()
+        t.ok(E.GetPosition() == at, "step left while still crafting: " .. goal.skill)
+        E.Load(E.GetGuide())
+        t.ok(E.GetPosition() == at, "step lost by a reload while crafting: " .. goal.skill)
+        game:SetSkill(goal.skill, goal.level)
+    elseif kind == "learn" then
+        game.spells[goal.spell] = true
+        game:Fire("LEARNED_SPELL_IN_TAB", goal.spell)
+        game:Flush()
+    elseif kind == "rep" then
+        game.factions[goal.faction] = math.max(game.factions[goal.faction] or 0, goal.standing)
+        game:Fire("UPDATE_FACTION")
+        game:Flush()
+    elseif kind == "gear" then
+        game:AddItem(goal.items[1], 1)
+    elseif kind == "confirm" then
+        local E = OXP.Engine
+        E.Confirm(E.GetPosition(), goal)
     else
         error("don't know how to play a " .. tostring(kind) .. " goal")
     end
@@ -91,6 +126,8 @@ local function playToEnd(game, OXP, objectives, who)
         local pos = E.GetPosition()
         local steps = E.GetSteps()
         if pos > #steps then break end
+        -- a loop (gold farming) goes back to step 1: one round is enough
+        if guide.loop and E.Rounds() >= 1 then break end
         local step = steps[pos]
         for _, goal in ipairs(step.goals) do
             if E.GoalState(pos, goal) == "todo" then
@@ -165,12 +202,28 @@ for _, faction in ipairs({ "Alliance", "Horde" }) do
             -- Then SoupEngine's dungeon and zone guides, each on its own, when
             -- their files are in Guides.xml (inside steps have no goto: they
             -- finish by quest state, like the rest).
-            for _, groupName in ipairs({ "OpenXP Dungeons", "SoupEngine Dungeons (" .. faction .. ")",
-                    "SoupEngine Zones (" .. faction .. ")" }) do
+            -- and SoupEngine's raid, attunement, profession, gearing and gold
+            -- guides; until their packs are in Guides.xml, the sample guides
+            -- (tests/data/guide_types_samples.lua) stand in for them
+            local typed = false
+            for _, g in ipairs(OXP.Registry.All()) do
+                if OXP.Registry.IsTyped(g) then typed = true break end
+            end
+            if not typed then Samples(OXP) end
+            local groups = { "OpenXP Dungeons", "SoupEngine Dungeons (" .. faction .. ")",
+                    "SoupEngine Zones (" .. faction .. ")" }
+            for _, kind in ipairs({ "Raids", "Attunements", "Professions", "Gearing", "Gold" }) do
+                groups[#groups + 1] = "SoupEngine " .. kind .. " (" .. faction .. ")"
+            end
+            for _, groupName in ipairs(groups) do
             for _, d in ipairs(OXP.Registry.ForPlayer(nil, groupName)) do
                 OXP.Engine.Load(d, 1)
                 playToEnd(game, OXP, objectives, who .. " " .. d.name)
                 local done, total = OXP.Engine.GetProgress()
+                if d.loop then
+                    t.ok(OXP.Engine.Rounds() >= 1 and OXP.Engine.GetGuide() == d, who .. ": " .. d.name .. " went round and stayed")
+                    done = total
+                end
                 t.ok(done == total, who .. ": " .. d.name .. " finished " .. done .. "/" .. total)
                 stepsPlayed = stepsPlayed + total
                 soupPlayed[groupName] = (soupPlayed[groupName] or 0) + 1

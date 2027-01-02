@@ -176,6 +176,7 @@ end
 local function buildSteps(guide, save)
     local steps = {}
     local passedLines = save and save.passedLines or {}
+    local confirmed = save and save.confirmed or {}
     local other = Registry.OtherStart and Registry.OtherStart(guide)
     local dungeon = guide.group == "OpenXP Dungeons"
     other = other or dungeon
@@ -189,11 +190,17 @@ local function buildSteps(guide, save)
         end
         if Filters.Matches(data.only) and not (quests > 0 and theirs == quests) then
             local goals, passed = {}, nil
+            local marks = {}
             for n, goal in ipairs(data) do
                 if passedLines[index .. ":" .. n] then
                     passed = passed or {}
                     passed[goal] = true
                 end
+                -- a line the player ticked (a "confirm" goal) stays ticked
+                -- through a /reload
+                if goal[1] == "confirm" and confirmed[index .. ":" .. n] then marks[goal] = true end
+                -- a raid's boss: the game's saved lockout can say it's dead
+                if goal[1] == "boss" and guide.instance then goal.instanceMap = guide.instance end
                 if Filters.Matches(goal.only) and not notForYou(goal, other) and not otherSide(goal) then
                     -- a dungeon guide picks up quests whose earlier parts it
                     -- doesn't send you to: only once you've done those
@@ -202,6 +209,7 @@ local function buildSteps(guide, save)
                     goals[#goals + 1] = goal
                 end
             end
+            marks.passed = passed
             steps[#steps + 1] = {
                 index = index,                 -- position in the guide data
                 data = data,
@@ -212,7 +220,7 @@ local function buildSteps(guide, save)
                 along = data.along and true or nil,
                 untilIndex = data["until"],
                 when = data.when,
-                marks = { passed = passed },   -- one-off events seen while shown
+                marks = marks,                 -- one-off events seen while shown
             }
         end
     end
@@ -486,10 +494,38 @@ local function detourBack()
     end
 end
 
+-- A gold farming loop (`loop = true`): past the last step the guide goes
+-- back to step 1 for another round, with its checkpoints ("reach") and
+-- ticked lines ("confirm") cleared so the round can be walked again. It
+-- never counts as finished and never moves on to another guide.
+local LOOP_CLEAR = { reach = true, confirm = true }
+
+local function newRound()
+    run.save.rounds = (run.save.rounds or 0) + 1
+    run.save.skipped = {}
+    run.save.status = {}
+    run.save.confirmed = nil
+    run.save.detour = nil
+    for _, step in ipairs(run.steps) do
+        for _, goal in ipairs(step.goals) do
+            if LOOP_CLEAR[goal[1]] then step.marks[goal] = nil end
+        end
+    end
+    run.furthest = 1
+    run.pos = 1
+end
+
 function Engine.Refresh()
     if not run then return end
     local before = run.pos
+    local looped = false
     while run.pos <= #run.steps do
+        -- a loop with every step done straight after going back stays on
+        -- step 1 (no endless rounds) until something there is to do again
+        if run.loopHold then
+            if stepDone(run.pos) then break end
+            run.loopHold = nil
+        end
         detourBack()
         if run.held == run.pos then break end
         if run.restored and restoreHolds() then break end
@@ -501,7 +537,16 @@ function Engine.Refresh()
         noteOutOfReach(run.steps[run.pos])
         run.pos = run.pos + 1
     end
-    if run.pos ~= before then
+    if run.pos > #run.steps and run.guide.loop and #run.steps > 0 then
+        looped = true
+        newRound()
+        run.held, run.picked, run.restored = nil, nil, nil
+        local p = 1
+        while p <= #run.steps and stepDone(p) do p = p + 1 end
+        if p > #run.steps then run.loopHold = true else run.pos = p end
+        OXP.Send("GUIDE_ROUND", run.guide, run.save.rounds)
+    end
+    if run.pos ~= before or looped then
         run.held = nil
         savePosition()
         OXP.Send("STEP_CHANGED", run.pos)
@@ -540,6 +585,7 @@ function Engine.Load(guideOrKey, stepIndex, restore)
         save.skipped = {}
         save.status = {}
         save.passedLines = nil
+        save.confirmed = nil
         save.detour = nil
     end
     local steps = buildSteps(guide, save)
@@ -557,9 +603,49 @@ function Engine.Load(guideOrKey, stepIndex, restore)
     end
     lastSignature = nil
     OXP.char.currentGuide = guide.key
+    Engine.WatchProgress()
     OXP.Send("GUIDE_LOADED", guide)
     Engine.Refresh()
     return true
+end
+
+-- Tell Engine/Progress.lua what the loaded guide waits for: the NPC ids of
+-- its bosses (the combat log is only read for those) and its skills.
+function Engine.WatchProgress()
+    local P = OXP.Progress
+    if not (P and P.Watch) then return end
+    local npcs, skills = {}, {}
+    for _, step in ipairs(run and run.steps or {}) do
+        for _, goal in ipairs(step.goals) do
+            if goal[1] == "boss" and goal.npc then npcs[goal.npc] = true end
+            if goal[1] == "skill" and goal.skill then skills[goal.skill] = true end
+        end
+        for _, c in ipairs(step.when or {}) do
+            if c[1] == "skill" and c.name then skills[P.EnglishSkill(c.name) or c.name] = true end
+        end
+    end
+    P.Watch(npcs, skills)
+end
+
+--- Tick (or with `untick`, untick) a "confirm" line of the step at `pos`.
+--- Kept for the character, so a /reload doesn't lose it.
+function Engine.Confirm(pos, goal, untick)
+    local step = run and run.steps[pos]
+    if not step or not goal or goal[1] ~= "confirm" then return false end
+    local n
+    for i, g in ipairs(step.data) do if g == goal then n = i break end end
+    if not n then return false end
+    run.save.confirmed = run.save.confirmed or {}
+    run.save.confirmed[step.index .. ":" .. n] = (not untick) or nil
+    step.marks[goal] = (not untick) or nil
+    lastSignature = nil
+    Engine.Refresh()
+    return true
+end
+
+--- Rounds walked of a loop guide (gold farming).
+function Engine.Rounds()
+    return run and run.save.rounds or 0
 end
 
 --- Pass one line of a step by hand (GitHub #201: the quest it waits for
@@ -626,6 +712,7 @@ function Engine.GoTo(pos, noHold)
     local index = run.steps[pos].index
     run.revisit = { pos = pos, skipped = run.save.skipped[index], status = run.save.status[index] }
     run.save.detour = nil
+    run.loopHold = nil
     run.picked = pos
     run.pos = pos
     run.finished = nil
@@ -649,6 +736,7 @@ function Engine.Next()
     end
     run.held = nil
     run.restored = nil
+    run.loopHold = nil
     run.pos = run.pos + 1
     savePosition()
     OXP.Send("STEP_CHANGED", run.pos)
@@ -864,7 +952,8 @@ OXP.Listen("TRAINED", function(_, profession)
     refreshSoon()
 end)
 
-for _, message in ipairs({ "QUESTS_CHANGED", "PLAYER_LEVEL", "ZONE_CHANGED", "BAGS_CHANGED", "FLIGHTPATHS_CHANGED" }) do
+for _, message in ipairs({ "QUESTS_CHANGED", "PLAYER_LEVEL", "ZONE_CHANGED", "BAGS_CHANGED", "FLIGHTPATHS_CHANGED",
+        "PROGRESS_CHANGED", "BOSS_KILLED" }) do
     OXP.Listen(message, refreshSoon)
 end
 -- (also GROUP_ROSTER_UPDATE: group quests show while you're in a group)

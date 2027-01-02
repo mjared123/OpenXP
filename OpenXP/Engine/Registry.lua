@@ -12,6 +12,17 @@ OXP.Registry = Registry
 
 local Filters, Goals = OXP.Filters, OXP.Goals
 
+-- The sources SoupEngine's guides credit, by id: Guides/GuideCredits.lua
+-- (and each guide pack's own) fill it before the guides load:
+-- OXP.guideCredits[id] = { name, url, licence, use, credit }
+OXP.guideCredits = OXP.guideCredits or {}
+
+-- The kinds of guide SoupEngine writes besides leveling, dungeons and
+-- zones (a guide's `type`), with the picker tab each gets.
+Registry.TYPES = {
+    raid = "Raids", attunement = "Attunements", profession = "Professions", gearing = "Gearing", gold = "Gold",
+}
+
 local guides = {}     -- in load order
 local byKey = {}
 local problems = {}   -- data errors found while loading, for tests and /openxp debug
@@ -61,6 +72,13 @@ local function check(g, where)
                 if Goals.Blocks(kind) then blocks = true end
             end
             checkFilter(here, goal.only)
+            if kind == "boss" and goal.encounter == nil and goal.npc == nil then
+                problem(here, "boss goal " .. n .. " needs an encounter or an npc")
+            elseif kind == "gear" and type(goal.items) == "table" and #goal.items == 0 then
+                problem(here, "gear goal " .. n .. " has no items")
+            elseif kind == "gear" and goal.slot and not Goals.GEAR_SLOTS[goal.slot] then
+                problem(here, "gear goal " .. n .. " has an unknown slot '" .. tostring(goal.slot) .. "'")
+            end
         end
         local removed = step.when and step.when[1] and step.when[1][1] == "removed"
         if not blocks and not removed then
@@ -85,7 +103,15 @@ function OXP.AddGuides(data)
             g.file = data.file
             g.faction = g.faction or data.faction
             g.key = keyOf(g)
-            g.minLevel, g.maxLevel = levelsOf(g.name)
+            if g.type == "profession" then
+                -- "1-300 Tailoring": skill, not levels
+                g.minSkill, g.maxSkill = levelsOf(g.name)
+            else
+                g.minLevel, g.maxLevel = levelsOf(g.name)
+            end
+            if g.type and not Registry.TYPES[g.type] then
+                problem(where, "unknown guide type '" .. tostring(g.type) .. "'")
+            end
             if byKey[g.key] then
                 problem(where, "another guide already has the key " .. g.key)
             else
@@ -94,6 +120,11 @@ function OXP.AddGuides(data)
             end
         end
     end
+end
+
+--- Is this one of the raid, attunement, profession, gearing or gold guides?
+function Registry.IsTyped(g)
+    return g ~= nil and g.type ~= nil and Registry.TYPES[g.type] ~= nil
 end
 
 function Registry.Get(key)

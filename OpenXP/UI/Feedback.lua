@@ -78,6 +78,7 @@ local function LinkBox(parent)
     box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     return box
 end
+Feedback.LinkBox = LinkBox
 
 local SECTIONS = {
     { key = "bug", title = "Report a bug",

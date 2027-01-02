@@ -593,6 +593,8 @@ function SS.OnLogin(hasGuide)
     end
     if OXP.settings.smartStartOnLogin == false then return end
     local guide = OXP.Engine.GetGuide()
+    -- a raid, profession, gearing or gold guide isn't a leveling section
+    if Registry.IsTyped and Registry.IsTyped(guide) then return end
     local _, hi = SS.LevelRange(guide)
     if not (hi and level > hi + 1) then return end
     if not SS.hinted then
