@@ -220,6 +220,8 @@ local PAGES = {
         Heading(p, L("Behaviour"))
         Toggle(p, "cardShown", L("Show the guide card"), L("Hiding it also hides the arrow and the targets list. Also: /oxp card, or click the minimap button"))
         Toggle(p, "cardAnimations", L("Animate step changes"), L("The new step slides in and fades up when you move to it."))
+        Toggle(p, "cardFitButton", L("Show the fit button"),
+            L("Fits the card to its content and moves it above the social button on click. Hidden when the card is locked."))
         Toggle(p, "lockFrames", L("Lock the card and arrow"), L("Stops them, the buttons and the timers being dragged or resized by accident. /oxp lock switches it too."))
         ButtonRow(p, L("Position and size"), L("Put the card and arrow back where they started, at their first size."),
             L("Reset"), function()

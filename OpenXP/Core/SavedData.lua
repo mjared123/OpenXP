@@ -18,6 +18,7 @@ local ACCOUNT_DEFAULTS = {
         cardCollapsed = false,
         cardScale = 1,
         cardAnimations = true,     -- a short fade and slide when the step changes
+        cardFitButton = false,     -- show the one-click fit button on the unlocked card
         -- cardWidth, cardHeight: the size you dragged the card to (nil: default)
         fontSize = 12,
         font = "default",
